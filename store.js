@@ -7,10 +7,7 @@ const ready =
   !cfg.SUPABASE_ANON_KEY.startsWith("PASTE_");
 
 const db = ready
-  ? window.supabase.createClient(
-      cfg.SUPABASE_URL,
-      cfg.SUPABASE_ANON_KEY
-    )
+  ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY)
   : null;
 
 let products = [];
@@ -22,6 +19,7 @@ const whatsappNumber = "6285954622878";
 
 let cart = [];
 let editingProductId = null;
+let activeAudio = null;
 
 try {
   cart = JSON.parse(localStorage.getItem(cartKey) || "[]");
@@ -36,7 +34,6 @@ function toast(message) {
 
   el.textContent = message;
   el.classList.add("show");
-
   setTimeout(() => el.classList.remove("show"), 2200);
 }
 
@@ -49,6 +46,10 @@ function esc(value = "") {
     "'": "&#39;"
   }[char]));
 }
+
+// ===============================
+// KERANJANG
+// ===============================
 
 function saveCart() {
   localStorage.setItem(cartKey, JSON.stringify(cart));
@@ -79,7 +80,124 @@ function addCart(product) {
 }
 
 // ===============================
-// FORM PEMESANAN REQUEST SONG
+// BELI LAGU LANGSUNG VIA WHATSAPP
+// ===============================
+
+function buySong(productId) {
+  const product = products.find(
+    item => String(item.id) === String(productId)
+  );
+
+  if (!product) return;
+
+  const price = Number(product.price);
+
+  if (!Number.isFinite(price) || price < 0) {
+    toast("Harga lagu belum tersedia.");
+    return;
+  }
+
+  const message =
+`Halo GROXYN! Saya tertarik membeli lagu berikut.
+
+Nama Lagu: ${product.name}
+Kategori: Buy Song
+Harga: Rp ${price.toLocaleString("id-ID")}
+
+Mohon informasi pembayaran dan proses pembelian selanjutnya.
+
+Terima kasih!`;
+
+  const url =
+    `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+
+// ===============================
+// AUDIO PREVIEW
+// ===============================
+
+function stopActiveAudio() {
+  if (activeAudio) {
+    activeAudio.pause();
+    activeAudio.currentTime = 0;
+    activeAudio = null;
+  }
+
+  document.querySelectorAll("[data-preview]").forEach(button => {
+    button.textContent = "▶ DENGAR PREVIEW";
+  });
+}
+
+function playPreview(productId) {
+  const product = products.find(
+    item => String(item.id) === String(productId)
+  );
+
+  if (!product || !product.preview_audio_url) {
+    toast("Preview audio belum tersedia.");
+    return;
+  }
+
+  const button = document.querySelector(
+    `[data-preview="${CSS.escape(String(productId))}"]`
+  );
+
+  if (!button) return;
+
+  if (activeAudio && button.dataset.playing === "true") {
+    activeAudio.pause();
+    button.dataset.playing = "false";
+    button.textContent = "▶ DENGAR PREVIEW";
+    return;
+  }
+
+  stopActiveAudio();
+
+  const audio = new Audio(product.preview_audio_url);
+  const duration = Math.max(
+    1,
+    Number(product.preview_duration) || 30
+  );
+
+  activeAudio = audio;
+  button.dataset.playing = "true";
+  button.textContent = "Ⅱ PAUSE PREVIEW";
+
+  audio.addEventListener("timeupdate", () => {
+    if (audio.currentTime >= duration) {
+      audio.pause();
+      audio.currentTime = 0;
+      button.dataset.playing = "false";
+      button.textContent = "▶ DENGAR PREVIEW";
+      activeAudio = null;
+    }
+  });
+
+  audio.addEventListener("ended", () => {
+    button.dataset.playing = "false";
+    button.textContent = "▶ DENGAR PREVIEW";
+    activeAudio = null;
+  });
+
+  audio.addEventListener("error", () => {
+    button.dataset.playing = "false";
+    button.textContent = "▶ DENGAR PREVIEW";
+    activeAudio = null;
+    toast("Audio gagal diputar. Coba periksa file preview.");
+  });
+
+  audio.play().catch(() => {
+    button.dataset.playing = "false";
+    button.textContent = "▶ DENGAR PREVIEW";
+    activeAudio = null;
+    toast("Audio tidak dapat diputar.");
+  });
+}
+
+// ===============================
+// FORM REQUEST SONG
 // ===============================
 
 function createFormModal() {
@@ -233,7 +351,7 @@ function closeForm() {
 }
 
 // ===============================
-// CHECKOUT WHATSAPP
+// CHECKOUT WHATSAPP KERANJANG
 // ===============================
 
 function checkoutWhatsApp() {
@@ -333,7 +451,6 @@ function renderCart() {
       cart = cart.filter(
         item => String(item.id) !== button.dataset.remove
       );
-
       saveCart();
     };
   });
@@ -412,49 +529,93 @@ function render() {
         </div>
 
         <div class="product-grid">
-          ${items.map(product => `
-            <article class="product-card" data-cat="${esc(product.category)}">
+          ${items.map(product => {
+            const isSong = product.category === "Buy Song";
+            const hasPreview = isSong && !!product.preview_audio_url;
+            const price = Number(product.price);
 
-              <div class="cover">
+            return `
+              <article class="product-card" data-cat="${esc(product.category)}">
+
+                <div class="cover">
+                  ${
+                    product.image_url
+                      ? `<img
+                          src="${esc(product.image_url)}"
+                          alt="${esc(product.name)}"
+                          loading="lazy"
+                          onerror="this.remove()"
+                        >`
+                      : '<span class="cover-placeholder">GROXYN</span>'
+                  }
+
+                  <span class="tag">${esc(product.category)}</span>
+                </div>
+
+                <h3 title="${esc(product.name)}">
+                  ${esc(product.name)}
+                </h3>
+
+                <p class="desc">
+                  ${esc(product.size || product.description || "Direct Link Only")}
+                </p>
+
                 ${
-                  product.image_url
-                    ? `<img
-                        src="${esc(product.image_url)}"
-                        alt="${esc(product.name)}"
-                        loading="lazy"
-                        onerror="this.remove()"
-                      >`
-                    : '<span class="cover-placeholder">GROXYN</span>'
+                  isSong
+                    ? `
+                      <div style="
+                        margin:12px 0;
+                        font-size:17px;
+                        font-weight:800;
+                      ">
+                        ${
+                          Number.isFinite(price) && price >= 0
+                            ? `Rp ${price.toLocaleString("id-ID")}`
+                            : "Hubungi admin"
+                        }
+                      </div>
+
+                      ${
+                        hasPreview
+                          ? `<button
+                              class="btn"
+                              type="button"
+                              data-preview="${esc(product.id)}"
+                              style="width:100%;margin-bottom:9px"
+                            >▶ DENGAR PREVIEW</button>`
+                          : `<p class="muted" style="font-size:12px;margin:8px 0">Preview belum tersedia.</p>`
+                      }
+
+                      <button
+                        class="btn primary"
+                        type="button"
+                        data-buy="${esc(product.id)}"
+                        style="width:100%"
+                      >
+                        BELI VIA WHATSAPP
+                      </button>
+                    `
+                    : `
+                      <div class="product-actions">
+                        <button class="btn primary" data-add="${esc(product.id)}">
+                          ＋ KERANJANG
+                        </button>
+
+                        <a
+                          class="btn"
+                          href="${esc(product.download_url)}"
+                          target="_blank"
+                          rel="noopener"
+                        >
+                          ↗ LINK
+                        </a>
+                      </div>
+                    `
                 }
 
-                <span class="tag">${esc(product.category)}</span>
-              </div>
-
-              <h3 title="${esc(product.name)}">
-                ${esc(product.name)}
-              </h3>
-
-              <p class="desc">
-                ${esc(product.size || product.description || "Direct Link Only")}
-              </p>
-
-              <div class="product-actions">
-                <button class="btn primary" data-add="${esc(product.id)}">
-                  ＋ KERANJANG
-                </button>
-
-                <a
-                  class="btn"
-                  href="${esc(product.download_url)}"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  ↗ LINK
-                </a>
-              </div>
-
-            </article>
-          `).join("")}
+              </article>
+            `;
+          }).join("")}
         </div>
       </section>
     `;
@@ -466,9 +627,16 @@ function render() {
       const product = products.find(
         item => String(item.id) === button.dataset.add
       );
-
       addCart(product);
     };
+  });
+
+  document.querySelectorAll("[data-buy]").forEach(button => {
+    button.onclick = () => buySong(button.dataset.buy);
+  });
+
+  document.querySelectorAll("[data-preview]").forEach(button => {
+    button.onclick = () => playPreview(button.dataset.preview);
   });
 }
 
@@ -500,7 +668,6 @@ async function load() {
 
   products = data || [];
 
-  // Perbarui kategori untuk item keranjang lama.
   cart.forEach(item => {
     const current = products.find(
       product => String(product.id) === String(item.id)
@@ -523,6 +690,8 @@ $("search").addEventListener("input", render);
 
 $("filters").querySelectorAll("button").forEach(button => {
   button.onclick = () => {
+    stopActiveAudio();
+
     activeCategory = button.dataset.cat;
 
     $("filters").querySelectorAll("button").forEach(filter => {
