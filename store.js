@@ -26,7 +26,7 @@ const translations = {
     visitors: "Pengunjung", totalProducts: "Total Produk", products: "Produk",
     cart: "Keranjang", all: "Semua", search: "Cari produk...",
     loading: "Memuat produk...", loadingDB: "Mengambil produk...",
-    official: "TOKO RESMI", free: "✦ DOWNLOAD GRATIS",
+    official: "TOKO RESMI", free: "✦ Welcome",
     intro: "Selamat datang di Surya Groxyn Music.",
     introDesc: "Apakah kamu seorang DJ? Beli atau request lagu untuk kebutuhanmu!\nApakah kamu seorang produser?\nBeli sample pack, file FLP, dan lainnya untuk meningkatkan kualitas musikmu!",
     cartSelection: "PILIHAN KAMU", clearCart: "Kosongkan Keranjang",
