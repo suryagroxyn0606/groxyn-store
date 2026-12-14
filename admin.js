@@ -82,13 +82,24 @@ $("logout").onclick = async () => {
 };
 
 // ===============================
-// KATEGORI BUY SONG
+// KATEGORI ALBUM & BUY SONG
 // ===============================
 
 function updateSongFields() {
-  const isSong = $("category").value === "Buy Song";
-  $("songAudioFields").hidden = !isSong;
+  const category = $("category").value;
+  const needsAudio =
+    category === "Buy Song" ||
+    category === "Any Genre";
+
+  const isSong = category === "Buy Song";
+
+  $("songAudioFields").hidden = !needsAudio;
   $("price").required = isSong;
+
+  // Harga hanya wajib untuk Buy Song.
+  if (!isSong) {
+    $("price").required = false;
+  }
 }
 
 $("category").onchange = updateSongFields;
@@ -137,7 +148,7 @@ $("imageFile").onchange = () => {
 $("removeImage").onclick = clearImageSelection;
 
 // ===============================
-// AUDIO PREVIEW
+// AUDIO ALBUM & BUY SONG
 // ===============================
 
 function clearAudioSelection() {
@@ -251,7 +262,11 @@ $("productForm").onsubmit = async event => {
     ? products.find(p => String(p.id) === String(id))
     : null;
 
-  const isSong = $("category").value === "Buy Song";
+  const category = $("category").value;
+  const isSong = category === "Buy Song";
+  const isAlbum = category === "Any Genre";
+  const needsAudio = isSong || isAlbum;
+
   const priceValue = $("price").value.trim();
   const durationValue = Number($("previewDuration").value);
 
@@ -260,7 +275,12 @@ $("productForm").onsubmit = async event => {
     return;
   }
 
-  if (isSong && (!Number.isInteger(durationValue) || durationValue < 1 || durationValue > 3600)) {
+  if (
+    isSong &&
+    (!Number.isInteger(durationValue) ||
+      durationValue < 1 ||
+      durationValue > 3600)
+  ) {
     msg("saveMsg", "Durasi preview harus antara 1 sampai 3600 detik.");
     return;
   }
@@ -278,22 +298,22 @@ $("productForm").onsubmit = async event => {
       imageUrl = existing.image_url || null;
     }
 
-    let audioUrl = isSong ? existingAudioUrl : null;
+    let audioUrl = needsAudio ? existingAudioUrl : null;
 
-    if (isSong && selectedAudio) {
-      msg("saveMsg", "Mengunggah audio preview...");
+    if (needsAudio && selectedAudio) {
+      msg("saveMsg", "Mengunggah audio...");
       audioUrl = await uploadFile(audioBucket, selectedAudio);
     }
 
     const row = {
       name: $("name").value.trim(),
-      category: $("category").value,
+      category,
       description: $("description").value.trim(),
       size: $("size").value.trim(),
       image_url: imageUrl,
       download_url: $("download").value.trim(),
       price: isSong ? Number(priceValue) : null,
-      preview_audio_url: isSong ? audioUrl : null,
+      preview_audio_url: needsAudio ? audioUrl : null,
       preview_duration: isSong ? durationValue : null,
       is_active: true
     };
@@ -330,7 +350,8 @@ async function load() {
     .order("created_at", { ascending: false });
 
   if (error) {
-    $("adminProducts").innerHTML = `<p class="muted">${esc(error.message)}</p>`;
+    $("adminProducts").innerHTML =
+      `<p class="muted">${esc(error.message)}</p>`;
     return;
   }
 
@@ -338,29 +359,45 @@ async function load() {
 
   $("adminCount").textContent = `${products.length} produk`;
 
-  $("adminProducts").innerHTML = products.map(product => `
-    <div class="admin-product">
-      <img class="admin-thumb"
-        src="${esc(product.image_url || "")}"
-        onerror="this.style.visibility='hidden'">
+  $("adminProducts").innerHTML = products.map(product => {
+    const isSong = product.category === "Buy Song";
+    const isAlbum = product.category === "Any Genre";
 
-      <div class="admin-product-info">
-        <b>${esc(product.name)}</b>
-        <small>
-          ${esc(product.category)} ·
-          ${product.category === "Buy Song"
-            ? `Rp ${Number(product.price || 0).toLocaleString("id-ID")} · ${product.preview_audio_url ? "Ada Preview" : "Belum ada Audio"}`
-            : esc(product.size || "Tanpa ukuran")}
-          ${product.is_active ? "" : " · Disembunyikan"}
-        </small>
-      </div>
+    let detail = esc(product.size || "Tanpa ukuran");
 
-      <div class="admin-actions">
-        <button data-edit="${esc(product.id)}">Edit</button>
-        <button class="delete" data-delete="${esc(product.id)}">Hapus</button>
+    if (isSong) {
+      detail =
+        `Rp ${Number(product.price || 0).toLocaleString("id-ID")} · ` +
+        `${product.preview_audio_url ? "Ada Preview" : "Belum ada Audio"}`;
+    } else if (isAlbum) {
+      detail =
+        product.preview_audio_url
+          ? "Album · Ada Audio"
+          : "Album · Belum ada Audio";
+    }
+
+    return `
+      <div class="admin-product">
+        <img class="admin-thumb"
+          src="${esc(product.image_url || "")}"
+          onerror="this.style.visibility='hidden'">
+
+        <div class="admin-product-info">
+          <b>${esc(product.name)}</b>
+          <small>
+            ${esc(product.category)} ·
+            ${detail}
+            ${product.is_active ? "" : " · Disembunyikan"}
+          </small>
+        </div>
+
+        <div class="admin-actions">
+          <button data-edit="${esc(product.id)}">Edit</button>
+          <button class="delete" data-delete="${esc(product.id)}">Hapus</button>
+        </div>
       </div>
-    </div>
-  `).join("") || '<p class="muted">Belum ada produk.</p>';
+    `;
+  }).join("") || '<p class="muted">Belum ada produk.</p>';
 
   document.querySelectorAll("[data-edit]").forEach(button => {
     button.onclick = () => edit(button.dataset.edit);
