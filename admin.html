@@ -96,12 +96,47 @@
         </label>
 
         <label>
+          Harga produk (Rp)
+          <input id="price" type="number" min="0" step="1000" placeholder="Contoh: 150000">
+        </label>
+
+        <div id="songAudioFields" hidden style="
+          border:1px solid rgba(255,255,255,.15);
+          padding:14px;
+          border-radius:12px;
+          margin:12px 0;
+        ">
+          <h3 style="margin:0 0 12px">🎵 Audio Preview Buy Song</h3>
+
+          <label>
+            Upload audio preview
+            <input id="audioFile" type="file"
+              accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/mp4,audio/aac,audio/ogg,audio/webm">
+          </label>
+
+          <small style="display:block;opacity:.7;margin:8px 0">
+            Format MP3, WAV, AAC, OGG, atau WEBM. Maksimal 20 MB.
+          </small>
+
+          <audio id="audioPreview" controls hidden style="width:100%;margin:10px 0"></audio>
+
+          <label>
+            Durasi preview (detik)
+            <input id="previewDuration" type="number" min="1" max="3600" value="30">
+          </label>
+
+          <small style="display:block;opacity:.7;margin-top:6px">
+            Contoh: 30 = pengunjung hanya bisa mendengar 30 detik pertama.
+          </small>
+
+          <button type="button" class="btn dark" id="removeAudio" style="margin-top:12px">
+            Hapus audio pilihan
+          </button>
+        </div>
+
+        <label>
           Upload foto cover produk
-          <input
-            id="imageFile"
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-          >
+          <input id="imageFile" type="file" accept="image/png,image/jpeg,image/webp">
         </label>
 
         <small style="display:block;margin-top:-8px;margin-bottom:12px;opacity:.7">
@@ -109,25 +144,9 @@
         </small>
 
         <div id="imagePreviewBox" hidden style="margin-bottom:16px">
-          <img
-            id="imagePreview"
-            alt="Preview foto produk"
-            style="
-              display:block;
-              width:100%;
-              max-width:260px;
-              max-height:220px;
-              object-fit:contain;
-              border-radius:12px;
-              border:1px solid rgba(255,255,255,.15);
-            "
-          >
-          <button
-            type="button"
-            id="removeImage"
-            class="btn dark"
-            style="margin-top:8px"
-          >
+          <img id="imagePreview" alt="Preview foto produk"
+            style="display:block;width:100%;max-width:260px;max-height:220px;object-fit:contain;border-radius:12px;border:1px solid rgba(255,255,255,.15)">
+          <button type="button" id="removeImage" class="btn dark" style="margin-top:8px">
             Hapus pilihan foto
           </button>
         </div>
@@ -161,11 +180,7 @@
           <span id="adminCount">0 produk</span>
         </div>
 
-        <input
-          id="adminSearch"
-          class="search-admin"
-          placeholder="Cari produk..."
-        >
+        <input id="adminSearch" class="search-admin" placeholder="Cari produk...">
 
         <div id="adminProducts" class="admin-products">
           <p class="muted">Memuat data...</p>
