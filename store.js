@@ -1,4 +1,3 @@
-
 const cfg = window.GROXYN_CONFIG || {};
 
 const ready =
@@ -47,7 +46,7 @@ const translations = {
     audioError: "Audio gagal diputar. Periksa file preview.",
     audioBlocked: "Audio tidak dapat diputar.", noPrice: "Harga produk belum tersedia.",
     contact: "Hubungi admin", directOnly: "Hanya link langsung",
-    digital: "Download digital", footer: "Download gratis terbaik untuk para kreator musik.",
+    digital: "Download digital", footer: "Tempat terbaik untuk membeli kebutuhan lagu Anda.",
     dbError: "Website belum terhubung ke database. Periksa config.js.",
     loadError: "Gagal memuat produk", download: "Download",
     request: "Request", buySong: "Beli Lagu", samples: "Samples",
@@ -87,7 +86,7 @@ const translations = {
     audioError: "Unable to play audio. Check the preview file.",
     audioBlocked: "Audio playback failed.", noPrice: "Product price is not available.",
     contact: "Contact admin", directOnly: "Direct link only",
-    digital: "Digital download", footer: "The best free downloads for music creators.",
+    digital: "Digital download", footer: "The best place to buy your music essentials.",
     dbError: "Website is not connected to the database. Check config.js.",
     loadError: "Failed to load products", download: "Downloads",
     request: "Request", buySong: "Buy Song", samples: "Samples",
@@ -126,7 +125,7 @@ const translations = {
     audioError: "音声を再生できません。ファイルを確認してください。",
     audioBlocked: "音声を再生できません。", noPrice: "価格が設定されていません。",
     contact: "管理者にお問い合わせ", directOnly: "直接リンクのみ",
-    digital: "デジタルダウンロード", footer: "音楽クリエイター向けの最高の無料ダウンロード。",
+    digital: "デジタルダウンロード", footer: "音楽に必要なものを購入するのに最適な場所。",
     dbError: "データベースに接続できません。config.jsを確認してください。",
     loadError: "商品の読み込みに失敗しました", download: "ダウンロード",
     request: "リクエスト", buySong: "楽曲購入", samples: "サンプル",
@@ -165,7 +164,7 @@ const translations = {
     audioError: "오디오를 재생할 수 없습니다. 파일을 확인하세요.",
     audioBlocked: "오디오 재생에 실패했습니다.", noPrice: "상품 가격이 없습니다.",
     contact: "관리자에게 문의", directOnly: "직접 링크만 제공",
-    digital: "디지털 다운로드", footer: "음악 제작자를 위한 최고의 무료 다운로드.",
+    digital: "디지털 다운로드", footer: "음악에 필요한 모든 것을 구매할 수 있는 최고의 공간.",
     dbError: "데이터베이스에 연결되지 않았습니다. config.js를 확인하세요.",
     loadError: "상품을 불러오지 못했습니다", download: "다운로드",
     request: "요청", buySong: "곡 구매", samples: "샘플",
@@ -204,7 +203,7 @@ const translations = {
     audioError: "无法播放音频，请检查试听文件。",
     audioBlocked: "音频无法播放。", noPrice: "商品价格尚未设置。",
     contact: "联系管理员", directOnly: "仅提供直接链接",
-    digital: "数字下载", footer: "为音乐创作者提供最好的免费下载。",
+    digital: "数字下载", footer: "购买音乐所需资源的最佳平台。",
     dbError: "网站尚未连接数据库，请检查 config.js。",
     loadError: "加载商品失败", download: "下载",
     request: "请求", buySong: "购买歌曲", samples: "采样",
@@ -246,7 +245,7 @@ const translations = {
     audioBlocked: "No se pudo reproducir el audio.",
     noPrice: "El precio del producto no está disponible.",
     contact: "Contactar al administrador", directOnly: "Solo enlace directo",
-    digital: "Descarga digital", footer: "Las mejores descargas gratuitas para creadores musicales.",
+    digital: "Descarga digital", footer: "El mejor lugar para comprar todo lo que necesitas para tu música.",
     dbError: "El sitio no está conectado a la base de datos. Revisa config.js.",
     loadError: "Error al cargar productos", download: "Descargas",
     request: "Solicitud", buySong: "Comprar canción", samples: "Samples",
