@@ -37,6 +37,26 @@ function toast(message) {
   setTimeout(() => el.classList.remove("show"), 2200);
 }
 
+// ===============================
+// GLOBAL VISITOR COUNTER
+// ===============================
+
+async function trackVisitor() {
+  if (!db || !$("visitorCount")) return;
+
+  try {
+    const { data, error } = await db.rpc("increment_site_visits");
+
+    if (error) throw error;
+
+    $("visitorCount").textContent =
+      Number(data).toLocaleString("id-ID");
+
+  } catch (error) {
+    console.error("Visitor counter error:", error);
+  }
+}
+
 function esc(value = "") {
   return String(value).replace(/[&<>"']/g, char => ({
     "&": "&amp;",
@@ -126,6 +146,7 @@ function stopActiveAudio() {
   }
 
   document.querySelectorAll("[data-preview]").forEach(button => {
+    button.dataset.playing = "false";
     button.textContent = "▶ DENGAR PREVIEW";
   });
 }
@@ -720,4 +741,5 @@ $("year").textContent = new Date().getFullYear();
 
 createFormModal();
 saveCart();
+trackVisitor();
 load();
