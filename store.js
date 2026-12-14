@@ -21,6 +21,7 @@ const cartKey = "groxyn-cart-v1";
 const whatsappNumber = "6285954622878";
 
 let cart = [];
+let editingProductId = null;
 
 try {
   cart = JSON.parse(localStorage.getItem(cartKey) || "[]");
@@ -66,7 +67,8 @@ function addCart(product) {
       id: product.id,
       name: product.name,
       size: product.size || "",
-      category: product.category || ""
+      category: product.category || "",
+      formData: null
     });
 
     saveCart();
@@ -76,32 +78,222 @@ function addCart(product) {
   }
 }
 
+// ===============================
+// FORM PEMESANAN REQUEST SONG
+// ===============================
+
+function createFormModal() {
+  if ($("requestFormModal")) return;
+
+  const modal = document.createElement("div");
+  modal.id = "requestFormModal";
+
+  modal.innerHTML = `
+    <div id="requestFormOverlay" style="
+      position:fixed;
+      inset:0;
+      background:rgba(0,0,0,.75);
+      z-index:9998;
+    "></div>
+
+    <div style="
+      position:fixed;
+      z-index:9999;
+      top:50%;
+      left:50%;
+      transform:translate(-50%,-50%);
+      width:calc(100% - 32px);
+      max-width:440px;
+      max-height:85vh;
+      overflow-y:auto;
+      background:var(--card,#171717);
+      color:var(--text,#fff);
+      border:1px solid rgba(255,255,255,.12);
+      border-radius:18px;
+      padding:22px;
+      box-sizing:border-box;
+      box-shadow:0 20px 70px rgba(0,0,0,.5);
+    ">
+      <div style="
+        display:flex;
+        justify-content:space-between;
+        align-items:center;
+        margin-bottom:18px;
+      ">
+        <div>
+          <small style="opacity:.65">GROXYN ORDER</small>
+          <h2 style="margin:5px 0 0">Form Request Song</h2>
+        </div>
+
+        <button type="button" id="closeRequestForm"
+          style="font-size:23px;background:none;border:0;color:inherit;cursor:pointer">
+          ✕
+        </button>
+      </div>
+
+      <form id="requestForm">
+        <label style="display:block;margin-bottom:14px">
+          <span style="display:block;margin-bottom:7px">Nama Pembeli / Pemesan *</span>
+          <input name="buyer" required maxlength="100"
+            placeholder="Masukkan nama kamu..."
+            style="width:100%;box-sizing:border-box;padding:12px;border-radius:9px;border:1px solid #777;background:transparent;color:inherit">
+        </label>
+
+        <label style="display:block;margin-bottom:14px">
+          <span style="display:block;margin-bottom:7px">Judul lagu yang ingin dibuat *</span>
+          <input name="song" required maxlength="150"
+            placeholder="Masukkan judul lagu..."
+            style="width:100%;box-sizing:border-box;padding:12px;border-radius:9px;border:1px solid #777;background:transparent;color:inherit">
+        </label>
+
+        <label style="display:block;margin-bottom:14px">
+          <span style="display:block;margin-bottom:7px">Link lagu *</span>
+          <input name="link" type="url" required maxlength="1000"
+            placeholder="https://..."
+            style="width:100%;box-sizing:border-box;padding:12px;border-radius:9px;border:1px solid #777;background:transparent;color:inherit">
+        </label>
+
+        <label style="display:block;margin-bottom:20px">
+          <span style="display:block;margin-bottom:7px">Genre *</span>
+          <input name="genre" required maxlength="100"
+            placeholder="Contoh: Pop, EDM, R&B..."
+            style="width:100%;box-sizing:border-box;padding:12px;border-radius:9px;border:1px solid #777;background:transparent;color:inherit">
+        </label>
+
+        <button type="submit" class="btn primary"
+          style="width:100%;padding:13px;cursor:pointer">
+          SIMPAN FORM
+        </button>
+      </form>
+    </div>
+  `;
+
+  modal.style.display = "none";
+  document.body.appendChild(modal);
+
+  $("closeRequestForm").onclick = closeForm;
+  $("requestFormOverlay").onclick = closeForm;
+
+  $("requestForm").onsubmit = event => {
+    event.preventDefault();
+
+    const form = event.currentTarget;
+
+    const formData = {
+      buyer: form.elements.buyer.value.trim(),
+      song: form.elements.song.value.trim(),
+      link: form.elements.link.value.trim(),
+      genre: form.elements.genre.value.trim()
+    };
+
+    if (!editingProductId) return;
+
+    const product = cart.find(
+      item => String(item.id) === String(editingProductId)
+    );
+
+    if (!product) return;
+
+    product.formData = formData;
+
+    saveCart();
+    closeForm();
+    toast("Form pemesanan berhasil disimpan!");
+  };
+}
+
+function openForm(productId) {
+  const product = cart.find(
+    item => String(item.id) === String(productId)
+  );
+
+  if (!product) return;
+
+  editingProductId = product.id;
+  createFormModal();
+
+  const form = $("requestForm");
+  form.reset();
+
+  if (product.formData) {
+    form.elements.buyer.value = product.formData.buyer || "";
+    form.elements.song.value = product.formData.song || "";
+    form.elements.link.value = product.formData.link || "";
+    form.elements.genre.value = product.formData.genre || "";
+  }
+
+  $("requestFormModal").style.display = "block";
+}
+
+function closeForm() {
+  const modal = $("requestFormModal");
+  if (modal) modal.style.display = "none";
+
+  editingProductId = null;
+}
+
+// ===============================
+// CHECKOUT WHATSAPP
+// ===============================
+
 function checkoutWhatsApp() {
   if (!cart.length) {
     toast("Keranjang masih kosong!");
     return;
   }
 
+  const incomplete = cart.find(product =>
+    product.category === "Request" &&
+    (
+      !product.formData ||
+      !product.formData.buyer ||
+      !product.formData.song ||
+      !product.formData.link ||
+      !product.formData.genre
+    )
+  );
+
+  if (incomplete) {
+    toast(`Isi form terlebih dahulu: ${incomplete.name}`);
+    openForm(incomplete.id);
+    return;
+  }
+
   const productList = cart.map((product, index) => {
-    return `${index + 1}. ${product.name}` +
-      (product.category ? ` (${product.category})` : "");
-  }).join("\n");
+    let detail = `${index + 1}. ${product.name}`;
+
+    if (product.category === "Request" && product.formData) {
+      detail +=
+`
+   Nama Pemesan: ${product.formData.buyer}
+   Judul Lagu: ${product.formData.song}
+   Link Lagu: ${product.formData.link}
+   Genre: ${product.formData.genre}`;
+    }
+
+    return detail;
+  }).join("\n\n");
 
   const message =
 `Halo GROXYN! Saya ingin melakukan pemesanan.
 
-Daftar produk:
+DAFTAR PESANAN:
 ${productList}
 
 Total: ${cart.length} Produk
 
-Mohon informasi pembayaran dan proses selanjutnya. Terima kasih!`;
+Mohon informasi pembayaran dan proses selanjutnya.
+Terima kasih!`;
 
   const url =
     `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
 
   window.open(url, "_blank", "noopener,noreferrer");
 }
+
+// ===============================
+// RENDER KERANJANG
+// ===============================
 
 function renderCart() {
   $("cartItems").innerHTML = cart.length
@@ -111,9 +303,27 @@ function renderCart() {
             <b>${esc(product.name)}</b>
             <small>${esc(product.size || "Digital download")}</small>
           </div>
-          <button class="icon-btn" data-remove="${esc(product.id)}">
-            Hapus
-          </button>
+
+          <div style="
+            display:flex;
+            gap:6px;
+            align-items:center;
+            flex-wrap:wrap;
+          ">
+            ${
+              product.category === "Request"
+                ? `<button class="btn primary"
+                    data-form="${esc(product.id)}"
+                    style="padding:7px 10px;font-size:12px">
+                    ${product.formData ? "EDIT FORM" : "ISI FORM"}
+                  </button>`
+                : ""
+            }
+
+            <button class="icon-btn" data-remove="${esc(product.id)}">
+              Hapus
+            </button>
+          </div>
         </div>
       `).join("")
     : '<p class="muted">Belum ada produk di keranjang.</p>';
@@ -123,11 +333,15 @@ function renderCart() {
       cart = cart.filter(
         item => String(item.id) !== button.dataset.remove
       );
+
       saveCart();
     };
   });
 
-  // Tombol checkout
+  $("cartItems").querySelectorAll("[data-form]").forEach(button => {
+    button.onclick = () => openForm(button.dataset.form);
+  });
+
   let checkoutButton = $("checkoutWhatsApp");
 
   if (!checkoutButton) {
@@ -146,6 +360,10 @@ function renderCart() {
   checkoutButton.style.cursor = cart.length ? "pointer" : "not-allowed";
   checkoutButton.onclick = checkoutWhatsApp;
 }
+
+// ===============================
+// RENDER PRODUK
+// ===============================
 
 function render() {
   const query = $("search").value.toLowerCase().trim();
@@ -254,6 +472,10 @@ function render() {
   });
 }
 
+// ===============================
+// LOAD DATABASE
+// ===============================
+
 async function load() {
   if (!db) {
     $("productSections").innerHTML =
@@ -277,8 +499,25 @@ async function load() {
   }
 
   products = data || [];
+
+  // Perbarui kategori untuk item keranjang lama.
+  cart.forEach(item => {
+    const current = products.find(
+      product => String(product.id) === String(item.id)
+    );
+
+    if (current) {
+      item.category = current.category || item.category || "";
+    }
+  });
+
+  saveCart();
   render();
 }
+
+// ===============================
+// EVENT LISTENERS
+// ===============================
 
 $("search").addEventListener("input", render);
 
@@ -310,5 +549,6 @@ $("clearCart").onclick = () => {
 
 $("year").textContent = new Date().getFullYear();
 
+createFormModal();
 saveCart();
 load();
