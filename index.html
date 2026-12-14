@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080808"><title>GROXYN — Official Store</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script defer src="store.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./"><span class="brand-mark">GROXYN</span><span><b>Official Website</b><small>by groxyn</small></span></a>
+  <div class="top-actions"><span class="stat"><small>Pengunjung</small><b id="visitorCount">—</b></span><span class="stat"><small>Total Produk</small><b id="productCount">0 Produk</b></span><button class="btn light" id="openCart">🛒 Keranjang <span id="cartCount">0</span></button><a class="btn dark" href="admin.html">⚙ Admin</a></div>
+</header>
+<main class="wrap">
+  <section class="intro"><div><span class="eyebrow">OFFICIAL STORE</span><h1>Download. Create. <em>Make Music.</em></h1><p>Koleksi project FL Studio, tools, plugin, dan sample untuk kreativitas musikmu.</p></div><div class="intro-chip">✦ FREE DOWNLOADS</div></section>
+  <div class="toolbar"><input id="search" type="search" placeholder="Cari produk..."><div class="filters" id="filters"><button class="filter active" data-cat="Semua">Semua</button><button class="filter" data-cat="FLP">FLP</button><button class="filter" data-cat="FLM">FLM</button><button class="filter" data-cat="Tools">Tools</button><button class="filter" data-cat="Plugins">Plugins</button><button class="filter" data-cat="Samples">Samples</button></div></div>
+  <section id="productSections"><div class="loading">Mengambil produk...</div></section>
+  <section class="cart-panel" id="cartPanel" hidden><div class="cart-head"><div><span class="eyebrow">YOUR SELECTION</span><h2>Keranjang</h2></div><button class="icon-btn" id="closeCart">✕</button></div><div id="cartItems"></div><div class="cart-foot"><b id="cartSummary">0 Produk</b><button class="btn primary" id="clearCart">Kosongkan Keranjang</button></div></section>
+</main>
+<footer><b class="brand-mark">GROXYN</b><p>The best free downloads for music creators.</p><small>© <span id="year"></span> GROXYN Official Website.</small></footer>
+<div class="toast" id="toast"></div>
+</body></html>
