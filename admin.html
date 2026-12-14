@@ -1,13 +1,190 @@
+
 <!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080808"><title>Admin — GROXYN</title><link rel="stylesheet" href="style.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script defer src="admin.js"></script></head>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080808">
+  <title>Admin — GROXYN</title>
+
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script defer src="admin.js"></script>
+</head>
+
 <body>
-<header class="topbar"><a class="brand" href="./"><span class="brand-mark">GROXYN</span><span><b>Admin Dashboard</b><small>Kelola toko tanpa edit kode</small></span></a><div class="top-actions"><a class="btn dark" href="./">← Lihat Website</a><button class="btn dark" id="logout" hidden>Keluar</button></div></header>
+<header class="topbar">
+  <a class="brand" href="./">
+    <span class="brand-mark">GROXYN</span>
+    <span>
+      <b>Admin Dashboard</b>
+      <small>Kelola toko tanpa edit kode</small>
+    </span>
+  </a>
+
+  <div class="top-actions">
+    <a class="btn dark" href="./">← Lihat Website</a>
+    <button class="btn dark" id="logout" hidden>Keluar</button>
+  </div>
+</header>
+
 <main class="admin-wrap">
-  <section class="login-card" id="loginView"><span class="eyebrow">PRIVATE AREA</span><h1>Admin Login</h1><p>Masuk menggunakan email dan password admin yang dibuat di Supabase.</p><form id="loginForm"><label>Email admin<input type="email" id="email" required placeholder="admin@email.com"></label><label>Password<input type="password" id="password" required placeholder="Password" minlength="6"></label><button class="btn primary full" type="submit">MASUK DASHBOARD</button><p class="form-msg" id="loginMsg"></p></form></section>
-  <section id="dashboard" hidden>
-    <div class="admin-title"><div><span class="eyebrow">CONTROL CENTER</span><h1>Kelola Produk</h1><p>Produk yang disimpan akan langsung tampil untuk semua pengunjung.</p></div><span class="live-pill">● DATABASE LIVE</span></div>
-    <div class="admin-grid"><form class="panel" id="productForm"><h2 id="formTitle">Tambah Produk</h2><input type="hidden" id="productId"><label>Nama produk *<input id="name" required placeholder="Contoh: FL Studio Project"></label><label>Kategori *<select id="category" required><option>FLP</option><option>Request</option><option>Buy Song</option><option>Any Genre</option><option>Samples</option></select></label><label>Deskripsi singkat<textarea id="description" rows="3" placeholder="Keterangan produk..."></textarea></label><label>Ukuran file<input id="size" placeholder="Contoh: 25 MB"></label><label>URL gambar cover<input id="image" type="url" placeholder="https://..."></label><label>Link download / tujuan *<input id="download" type="url" required placeholder="https://..."></label><div class="form-row"><button class="btn primary" type="submit" id="saveBtn">Simpan Produk</button><button class="btn dark" type="button" id="resetForm">Reset</button></div><p class="form-msg" id="saveMsg"></p></form>
-    <section class="panel"><div class="list-head"><h2>Daftar Produk</h2><span id="adminCount">0 produk</span></div><input id="adminSearch" class="search-admin" placeholder="Cari produk..."><div id="adminProducts" class="admin-products"><p class="muted">Memuat data...</p></div></section></div>
+
+  <section class="login-card" id="loginView">
+    <span class="eyebrow">PRIVATE AREA</span>
+    <h1>Admin Login</h1>
+    <p>Masuk menggunakan email dan password admin yang dibuat di Supabase.</p>
+
+    <form id="loginForm">
+      <label>
+        Email admin
+        <input type="email" id="email" required placeholder="admin@email.com">
+      </label>
+
+      <label>
+        Password
+        <input type="password" id="password" required placeholder="Password" minlength="6">
+      </label>
+
+      <button class="btn primary full" type="submit">MASUK DASHBOARD</button>
+      <p class="form-msg" id="loginMsg"></p>
+    </form>
   </section>
-  <div class="setup-note"><b>Belum tersambung?</b> Isi URL dan anon key Supabase di <code>config.js</code>, jalankan <code>supabase-setup.sql</code>, lalu buat akun admin di Supabase Authentication. Panduan lengkap ada di README.</div>
-</main><div class="toast" id="toast"></div></body></html>
+
+  <section id="dashboard" hidden>
+    <div class="admin-title">
+      <div>
+        <span class="eyebrow">CONTROL CENTER</span>
+        <h1>Kelola Produk</h1>
+        <p>Produk yang disimpan akan langsung tampil untuk semua pengunjung.</p>
+      </div>
+      <span class="live-pill">● DATABASE LIVE</span>
+    </div>
+
+    <div class="admin-grid">
+
+      <form class="panel" id="productForm">
+        <h2 id="formTitle">Tambah Produk</h2>
+
+        <input type="hidden" id="productId">
+
+        <label>
+          Nama produk *
+          <input id="name" required placeholder="Contoh: FL Studio Project">
+        </label>
+
+        <label>
+          Kategori *
+          <select id="category" required>
+            <option>FLP</option>
+            <option>Request</option>
+            <option>Buy Song</option>
+            <option>Any Genre</option>
+            <option>Samples</option>
+          </select>
+        </label>
+
+        <label>
+          Deskripsi singkat
+          <textarea id="description" rows="3" placeholder="Keterangan produk..."></textarea>
+        </label>
+
+        <label>
+          Ukuran file
+          <input id="size" placeholder="Contoh: 25 MB">
+        </label>
+
+        <label>
+          Upload foto cover produk
+          <input
+            id="imageFile"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+          >
+        </label>
+
+        <small style="display:block;margin-top:-8px;margin-bottom:12px;opacity:.7">
+          Format JPG, PNG, WEBP. Maksimal 5 MB.
+        </small>
+
+        <div id="imagePreviewBox" hidden style="margin-bottom:16px">
+          <img
+            id="imagePreview"
+            alt="Preview foto produk"
+            style="
+              display:block;
+              width:100%;
+              max-width:260px;
+              max-height:220px;
+              object-fit:contain;
+              border-radius:12px;
+              border:1px solid rgba(255,255,255,.15);
+            "
+          >
+          <button
+            type="button"
+            id="removeImage"
+            class="btn dark"
+            style="margin-top:8px"
+          >
+            Hapus pilihan foto
+          </button>
+        </div>
+
+        <label>
+          Atau URL gambar cover (opsional)
+          <input id="image" type="url" placeholder="https://...">
+        </label>
+
+        <label>
+          Link download / tujuan *
+          <input id="download" type="url" required placeholder="https://...">
+        </label>
+
+        <div class="form-row">
+          <button class="btn primary" type="submit" id="saveBtn">
+            Simpan Produk
+          </button>
+
+          <button class="btn dark" type="button" id="resetForm">
+            Reset
+          </button>
+        </div>
+
+        <p class="form-msg" id="saveMsg"></p>
+      </form>
+
+      <section class="panel">
+        <div class="list-head">
+          <h2>Daftar Produk</h2>
+          <span id="adminCount">0 produk</span>
+        </div>
+
+        <input
+          id="adminSearch"
+          class="search-admin"
+          placeholder="Cari produk..."
+        >
+
+        <div id="adminProducts" class="admin-products">
+          <p class="muted">Memuat data...</p>
+        </div>
+      </section>
+
+    </div>
+  </section>
+
+  <div class="setup-note">
+    <b>Belum tersambung?</b>
+    Isi URL dan anon key Supabase di <code>config.js</code>,
+    jalankan <code>supabase-setup.sql</code>, lalu buat akun admin
+    di Supabase Authentication. Panduan lengkap ada di README.
+  </div>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+</body>
+</html>
