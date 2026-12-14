@@ -1,10 +1,266 @@
-const cfg=window.GROXYN_CONFIG||{};const ready=cfg.SUPABASE_URL?.startsWith("https://")&&cfg.SUPABASE_ANON_KEY&&!cfg.SUPABASE_ANON_KEY.startsWith("PASTE_");const db=ready?window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY):null;
-let products=[],activeCategory="Semua";const $=id=>document.getElementById(id);const cartKey="groxyn-cart-v1";let cart=JSON.parse(localStorage.getItem(cartKey)||"[]");
-function toast(t){const el=$("toast");el.textContent=t;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2200)}
-function esc(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function saveCart(){localStorage.setItem(cartKey,JSON.stringify(cart));$("cartCount").textContent=cart.length;$("cartSummary").textContent=`${cart.length} Produk`;renderCart()}
-function addCart(p){if(!cart.some(x=>x.id===p.id))cart.push({id:p.id,name:p.name,size:p.size||""});saveCart();toast("Produk ditambahkan ke keranjang")}
-function renderCart(){$("cartItems").innerHTML=cart.length?cart.map(p=>`<div class="cart-row"><div><b>${esc(p.name)}</b><small>${esc(p.size||"Digital download")}</small></div><button class="icon-btn" data-remove="${esc(p.id)}">Hapus</button></div>`).join():'<p class="muted">Belum ada produk di keranjang.</p>';$("cartItems").querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{cart=cart.filter(x=>x.id!==b.dataset.remove);saveCart()})}
-function render(){const q=$("search").value.toLowerCase();const visible=products.filter(p=>(activeCategory==="Semua"||p.category===activeCategory)&&(`${p.name} ${p.description||""}`).toLowerCase().includes(q));$("productCount").textContent=`${products.length} Produk`;const cats=["FLP","Request","Buy Song","Any Genre","Samples"];const groups=activeCategory==="Semua"?cats:[activeCategory];$("productSections").innerHTML=groups.map(cat=>{const items=visible.filter(p=>p.category===cat);if(!items.length)return "";return `<section class="category-section"><div class="section-head"><h2>${cat==="Plugins"?"Plugins — VST":cat==="Tools"?"Platform Aplikasi":cat==="Samples"?"WAV Samples":cat+" Downloads"}</h2><span>${items.length} ${cat}</span></div><div class="product-grid">${items.map(p=>`<article class="product-card" data-cat="${esc(p.category)}"><div class="cover">${p.image_url?`<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" onerror="this.remove()">`:`<span class="cover-placeholder">GROXYN</span>`}<span class="tag">${esc(p.category)}</span></div><h3 title="${esc(p.name)}">${esc(p.name)}</h3><p class="desc">${esc(p.size||p.description||"Direct Link Only")}</p><div class="product-actions"><button class="btn primary" data-add="${esc(p.id)}">＋ KERANJANG</button><a class="btn" href="${esc(p.download_url)}" target="_blank" rel="noopener">↗ LINK</a></div></article>`).join("")}</div></section>`}).join("")||'<div class="empty">Produk belum tersedia untuk kategori/pencarian ini.</div>';document.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>addCart(products.find(p=>p.id===b.dataset.add)))}
-async function load(){if(!db){$("productSections").innerHTML='<div class="empty">Website belum tersambung ke database. Isi config.js sesuai panduan README.</div>';return}const {data,error}=await db.from("products").select("*").eq("is_active",true).order("created_at",{ascending:false});if(error){$("productSections").innerHTML=`<div class="empty">Gagal memuat produk: ${esc(error.message)}</div>`;return}products=data||[];render()}
-$("search").addEventListener("input",render);$("filters").querySelectorAll("button").forEach(b=>b.onclick=()=>{activeCategory=b.dataset.cat;$("filters").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));render()});$("openCart").onclick=()=>$("cartPanel").hidden=false;$("closeCart").onclick=()=>$("cartPanel").hidden=true;$("clearCart").onclick=()=>{cart=[];saveCart();toast("Keranjang dikosongkan")};$("year").textContent=new Date().getFullYear();saveCart();load();
+
+const cfg = window.GROXYN_CONFIG || {};
+
+const ready =
+  cfg.SUPABASE_URL?.startsWith("https://") &&
+  cfg.SUPABASE_ANON_KEY &&
+  !cfg.SUPABASE_ANON_KEY.startsWith("PASTE_");
+
+const db = ready
+  ? window.supabase.createClient(
+      cfg.SUPABASE_URL,
+      cfg.SUPABASE_ANON_KEY
+    )
+  : null;
+
+let products = [];
+let activeCategory = "Semua";
+
+const $ = id => document.getElementById(id);
+const cartKey = "groxyn-cart-v1";
+
+let cart = [];
+
+try {
+  cart = JSON.parse(localStorage.getItem(cartKey) || "[]");
+  if (!Array.isArray(cart)) cart = [];
+} catch {
+  cart = [];
+}
+
+function toast(message) {
+  const el = $("toast");
+  if (!el) return;
+
+  el.textContent = message;
+  el.classList.add("show");
+
+  setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+function esc(value = "") {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[char]));
+}
+
+function saveCart() {
+  localStorage.setItem(cartKey, JSON.stringify(cart));
+
+  $("cartCount").textContent = cart.length;
+  $("cartSummary").textContent = `${cart.length} Produk`;
+
+  renderCart();
+}
+
+function addCart(product) {
+  if (!product) return;
+
+  if (!cart.some(item => item.id === product.id)) {
+    cart.push({
+      id: product.id,
+      name: product.name,
+      size: product.size || ""
+    });
+
+    saveCart();
+    toast("Produk ditambahkan ke keranjang");
+  } else {
+    toast("Produk sudah ada di keranjang");
+  }
+}
+
+function renderCart() {
+  $("cartItems").innerHTML = cart.length
+    ? cart.map(product => `
+        <div class="cart-row">
+          <div>
+            <b>${esc(product.name)}</b>
+            <small>${esc(product.size || "Digital download")}</small>
+          </div>
+          <button class="icon-btn" data-remove="${esc(product.id)}">
+            Hapus
+          </button>
+        </div>
+      `).join("")
+    : '<p class="muted">Belum ada produk di keranjang.</p>';
+
+  $("cartItems").querySelectorAll("[data-remove]").forEach(button => {
+    button.onclick = () => {
+      cart = cart.filter(item => item.id !== button.dataset.remove);
+      saveCart();
+    };
+  });
+}
+
+function render() {
+  const query = $("search").value.toLowerCase().trim();
+
+  const visible = products.filter(product => {
+    const categoryMatch =
+      activeCategory === "Semua" ||
+      product.category === activeCategory;
+
+    const searchMatch =
+      `${product.name} ${product.description || ""}`
+        .toLowerCase()
+        .includes(query);
+
+    return categoryMatch && searchMatch;
+  });
+
+  $("productCount").textContent = `${products.length} Produk`;
+
+  // Ambil seluruh kategori yang benar-benar ada di database.
+  const categories = [
+    ...new Set(products.map(product => product.category).filter(Boolean))
+  ];
+
+  // Semua menampilkan seluruh kategori.
+  const groups = activeCategory === "Semua"
+    ? categories
+    : [activeCategory];
+
+  $("productSections").innerHTML = groups.map(category => {
+    const items = visible.filter(
+      product => product.category === category
+    );
+
+    if (!items.length) return "";
+
+    const heading =
+      category === "Plugins" ? "Plugins — VST" :
+      category === "Tools" ? "Platform Aplikasi" :
+      category === "Samples" ? "WAV Samples" :
+      `${category} Downloads`;
+
+    return `
+      <section class="category-section">
+        <div class="section-head">
+          <h2>${esc(heading)}</h2>
+          <span>${items.length} ${esc(category)}</span>
+        </div>
+
+        <div class="product-grid">
+          ${items.map(product => `
+            <article class="product-card" data-cat="${esc(product.category)}">
+
+              <div class="cover">
+                ${
+                  product.image_url
+                    ? `<img
+                        src="${esc(product.image_url)}"
+                        alt="${esc(product.name)}"
+                        loading="lazy"
+                        onerror="this.remove()"
+                      >`
+                    : '<span class="cover-placeholder">GROXYN</span>'
+                }
+
+                <span class="tag">${esc(product.category)}</span>
+              </div>
+
+              <h3 title="${esc(product.name)}">
+                ${esc(product.name)}
+              </h3>
+
+              <p class="desc">
+                ${esc(product.size || product.description || "Direct Link Only")}
+              </p>
+
+              <div class="product-actions">
+                <button class="btn primary" data-add="${esc(product.id)}">
+                  ＋ KERANJANG
+                </button>
+
+                <a
+                  class="btn"
+                  href="${esc(product.download_url)}"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  ↗ LINK
+                </a>
+              </div>
+
+            </article>
+          `).join("")}
+        </div>
+      </section>
+    `;
+  }).join("") ||
+    '<div class="empty">Produk belum tersedia untuk kategori/pencarian ini.</div>';
+
+  document.querySelectorAll("[data-add]").forEach(button => {
+    button.onclick = () => {
+      const product = products.find(
+        item => String(item.id) === button.dataset.add
+      );
+
+      addCart(product);
+    };
+  });
+}
+
+async function load() {
+  if (!db) {
+    $("productSections").innerHTML =
+      '<div class="empty">Website belum tersambung ke database. Periksa config.js.</div>';
+    return;
+  }
+
+  $("productSections").innerHTML =
+    '<div class="loading">Mengambil produk...</div>';
+
+  const { data, error } = await db
+    .from("products")
+    .select("*")
+    .eq("is_active", true)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    $("productSections").innerHTML =
+      `<div class="empty">Gagal memuat produk: ${esc(error.message)}</div>`;
+    return;
+  }
+
+  products = data || [];
+  render();
+}
+
+$("search").addEventListener("input", render);
+
+$("filters").querySelectorAll("button").forEach(button => {
+  button.onclick = () => {
+    activeCategory = button.dataset.cat;
+
+    $("filters").querySelectorAll("button").forEach(filter => {
+      filter.classList.toggle("active", filter === button);
+    });
+
+    render();
+  };
+});
+
+$("openCart").onclick = () => {
+  $("cartPanel").hidden = false;
+};
+
+$("closeCart").onclick = () => {
+  $("cartPanel").hidden = true;
+};
+
+$("clearCart").onclick = () => {
+  cart = [];
+  saveCart();
+  toast("Keranjang dikosongkan");
+};
+
+$("year").textContent = new Date().getFullYear();
+
+saveCart();
+load();
