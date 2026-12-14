@@ -607,7 +607,7 @@ function render() {
                           target="_blank"
                           rel="noopener"
                         >
-                          ↗ LINK
+                          ↗ Soundcloud Preview
                         </a>
                       </div>
                     `
