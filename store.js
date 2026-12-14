@@ -494,11 +494,36 @@ ${t("thanks")}`;
 }
 
 // ===============================
+// BUY ALBUM VIA WHATSAPP
+// ===============================
+
+function buyAlbum(productId) {
+  const product = products.find(
+    item => String(item.id) === String(productId)
+  );
+
+  if (!product) return;
+
+  const message =
+`${t("whatsappIntro")}
+
+Album: ${product.name}
+Kategori: Album
+
+${t("whatsappPay")}
+
+${t("thanks")}`;
+
+  const url =
+    `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+
+// ===============================
 // AUDIO PLAYERS
 // ===============================
 
-// Menghentikan audio lain, tetapi bisa mempertahankan
-// player Album yang sedang mulai diputar.
 function stopActiveAudio(exceptAlbum = null) {
   if (activeAudio) {
     activeAudio.pause();
@@ -519,7 +544,6 @@ function stopActiveAudio(exceptAlbum = null) {
   });
 }
 
-// Player khusus Buy Song tetap dibatasi preview_duration.
 function playPreview(productId) {
   const product = products.find(
     item => String(item.id) === String(productId)
@@ -588,7 +612,6 @@ function playPreview(productId) {
   });
 }
 
-// Player Album: bebas diputar dan di-seek.
 function setupAlbumPlayers() {
   document.querySelectorAll(".album-audio-player").forEach(audio => {
     audio.addEventListener("play", () => {
@@ -918,7 +941,6 @@ function renderCart() {
 function render() {
   if (!$("productSections") || !$("search")) return;
 
-  // Hentikan audio saat daftar produk dirender ulang.
   stopActiveAudio();
 
   const query = $("search").value.toLowerCase().trim();
@@ -1034,38 +1056,45 @@ function render() {
                         ${t("buy")}
                       </button>
                     `
-                    : `
-                      ${
-                        isAlbum
-                          ? (
-                              hasAlbumAudio
-                                ? `<audio
-                                    class="album-audio-player"
-                                    controls
-                                    preload="metadata"
-                                    src="${esc(product.preview_audio_url)}"
-                                    style="display:block;width:100%;max-width:100%;margin:14px 0"
-                                  ></audio>`
-                                : `<p class="muted" style="font-size:12px;margin:10px 0">${t("noAudio")}</p>`
-                            )
-                          : ""
-                      }
+                    : isAlbum
+                      ? `
+                        ${
+                          hasAlbumAudio
+                            ? `<audio
+                                class="album-audio-player"
+                                controls
+                                preload="metadata"
+                                src="${esc(product.preview_audio_url)}"
+                                style="display:block;width:100%;max-width:100%;margin:14px 0"
+                              ></audio>`
+                            : `<p class="muted" style="font-size:12px;margin:10px 0">${t("noAudio")}</p>`
+                        }
 
-                      <div class="product-actions">
-                        <button class="btn primary" data-add="${esc(product.id)}">
-                          ${t("add")}
-                        </button>
-
-                        <a
-                          class="btn"
-                          href="${esc(product.download_url)}"
-                          target="_blank"
-                          rel="noopener"
+                        <button
+                          class="btn primary"
+                          type="button"
+                          data-album-buy="${esc(product.id)}"
+                          style="width:100%"
                         >
-                          ${t("soundcloud")}
-                        </a>
-                      </div>
-                    `
+                          BELI
+                        </button>
+                      `
+                      : `
+                        <div class="product-actions">
+                          <button class="btn primary" data-add="${esc(product.id)}">
+                            ${t("add")}
+                          </button>
+
+                          <a
+                            class="btn"
+                            href="${esc(product.download_url)}"
+                            target="_blank"
+                            rel="noopener"
+                          >
+                            ${t("soundcloud")}
+                          </a>
+                        </div>
+                      `
                 }
 
               </article>
@@ -1090,11 +1119,14 @@ function render() {
     button.onclick = () => buySong(button.dataset.buy);
   });
 
+  document.querySelectorAll("[data-album-buy]").forEach(button => {
+    button.onclick = () => buyAlbum(button.dataset.albumBuy);
+  });
+
   document.querySelectorAll("[data-preview]").forEach(button => {
     button.onclick = () => playPreview(button.dataset.preview);
   });
 
-  // Aktifkan pengelolaan audio Album setelah kartu dibuat.
   setupAlbumPlayers();
 }
 
