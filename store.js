@@ -18,6 +18,7 @@ let activeCategory = "Semua";
 
 const $ = id => document.getElementById(id);
 const cartKey = "groxyn-cart-v1";
+const whatsappNumber = "6285954622878";
 
 let cart = [];
 
@@ -60,11 +61,12 @@ function saveCart() {
 function addCart(product) {
   if (!product) return;
 
-  if (!cart.some(item => item.id === product.id)) {
+  if (!cart.some(item => String(item.id) === String(product.id))) {
     cart.push({
       id: product.id,
       name: product.name,
-      size: product.size || ""
+      size: product.size || "",
+      category: product.category || ""
     });
 
     saveCart();
@@ -72,6 +74,33 @@ function addCart(product) {
   } else {
     toast("Produk sudah ada di keranjang");
   }
+}
+
+function checkoutWhatsApp() {
+  if (!cart.length) {
+    toast("Keranjang masih kosong!");
+    return;
+  }
+
+  const productList = cart.map((product, index) => {
+    return `${index + 1}. ${product.name}` +
+      (product.category ? ` (${product.category})` : "");
+  }).join("\n");
+
+  const message =
+`Halo GROXYN! Saya ingin melakukan pemesanan.
+
+Daftar produk:
+${productList}
+
+Total: ${cart.length} Produk
+
+Mohon informasi pembayaran dan proses selanjutnya. Terima kasih!`;
+
+  const url =
+    `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+
+  window.open(url, "_blank", "noopener,noreferrer");
 }
 
 function renderCart() {
@@ -91,10 +120,31 @@ function renderCart() {
 
   $("cartItems").querySelectorAll("[data-remove]").forEach(button => {
     button.onclick = () => {
-      cart = cart.filter(item => item.id !== button.dataset.remove);
+      cart = cart.filter(
+        item => String(item.id) !== button.dataset.remove
+      );
       saveCart();
     };
   });
+
+  // Tombol checkout
+  let checkoutButton = $("checkoutWhatsApp");
+
+  if (!checkoutButton) {
+    checkoutButton = document.createElement("button");
+    checkoutButton.id = "checkoutWhatsApp";
+    checkoutButton.className = "btn primary";
+    checkoutButton.textContent = "CHECKOUT VIA WHATSAPP";
+    checkoutButton.style.width = "100%";
+    checkoutButton.style.marginTop = "14px";
+
+    $("cartItems").insertAdjacentElement("afterend", checkoutButton);
+  }
+
+  checkoutButton.disabled = cart.length === 0;
+  checkoutButton.style.opacity = cart.length ? "1" : "0.5";
+  checkoutButton.style.cursor = cart.length ? "pointer" : "not-allowed";
+  checkoutButton.onclick = checkoutWhatsApp;
 }
 
 function render() {
@@ -115,12 +165,10 @@ function render() {
 
   $("productCount").textContent = `${products.length} Produk`;
 
-  // Ambil seluruh kategori yang benar-benar ada di database.
   const categories = [
     ...new Set(products.map(product => product.category).filter(Boolean))
   ];
 
-  // Semua menampilkan seluruh kategori.
   const groups = activeCategory === "Semua"
     ? categories
     : [activeCategory];
