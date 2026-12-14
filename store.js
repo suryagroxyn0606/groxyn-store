@@ -79,7 +79,7 @@ const translations = {
     buySong: "Beli Lagu",
     samples: "Samples",
     flp: "FLP",
-    anyGenre: "Semua Genre",
+    anyGenre: "Album",
     soundcloud: "↗ Soundcloud Preview",
     whatsappIntro: "Halo GROXYN! Saya tertarik membeli lagu berikut.",
     whatsappCategory: "Kategori",
@@ -153,7 +153,7 @@ const translations = {
     buySong: "Buy Song",
     samples: "Samples",
     flp: "FLP",
-    anyGenre: "Any Genre",
+    anyGenre: "Album",
     soundcloud: "↗ Soundcloud Preview",
     whatsappIntro: "Hello GROXYN! I am interested in buying this song.",
     whatsappCategory: "Category",
@@ -227,7 +227,7 @@ const translations = {
     buySong: "楽曲購入",
     samples: "サンプル",
     flp: "FLP",
-    anyGenre: "全ジャンル",
+    anyGenre: "アルバム",
     soundcloud: "↗ Soundcloud プレビュー",
     whatsappIntro: "こんにちは GROXYN！この曲を購入したいです。",
     whatsappCategory: "カテゴリー",
@@ -301,7 +301,7 @@ const translations = {
     buySong: "곡 구매",
     samples: "샘플",
     flp: "FLP",
-    anyGenre: "모든 장르",
+    anyGenre: "앨범",
     soundcloud: "↗ Soundcloud 미리 듣기",
     whatsappIntro: "안녕하세요 GROXYN! 이 곡을 구매하고 싶습니다.",
     whatsappCategory: "카테고리",
@@ -375,7 +375,7 @@ const translations = {
     buySong: "购买歌曲",
     samples: "采样",
     flp: "FLP",
-    anyGenre: "所有类型",
+    anyGenre: "专辑",
     soundcloud: "↗ Soundcloud 试听",
     whatsappIntro: "你好 GROXYN！我想购买以下歌曲。",
     whatsappCategory: "类别",
@@ -449,7 +449,7 @@ const translations = {
     buySong: "Comprar canción",
     samples: "Samples",
     flp: "FLP",
-    anyGenre: "Cualquier género",
+    anyGenre: "Álbum",
     soundcloud: "↗ Vista previa de Soundcloud",
     whatsappIntro: "¡Hola GROXYN! Me interesa comprar esta canción.",
     whatsappCategory: "Categoría",
@@ -547,8 +547,7 @@ function applyLanguage() {
   });
 
   if ($("introTitle")) {
-    $("introTitle").innerHTML =
-      `${esc(t("intro"))}`;
+    $("introTitle").innerHTML = `${esc(t("intro"))}`;
   }
 
   if ($("introDescription")) {
