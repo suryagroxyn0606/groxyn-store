@@ -7,17 +7,18 @@ const ready =
   !cfg.SUPABASE_ANON_KEY.startsWith("PASTE_");
 
 const db = ready
-  ? window.supabase.createClient(
-      cfg.SUPABASE_URL,
-      cfg.SUPABASE_ANON_KEY
-    )
+  ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY)
   : null;
 
 const $ = id => document.getElementById(id);
 
 let products = [];
 let selectedImage = null;
-const bucketName = "product-covers";
+let selectedAudio = null;
+let existingAudioUrl = null;
+
+const imageBucket = "product-covers";
+const audioBucket = "song-previews";
 
 function esc(s = "") {
   return String(s).replace(/[&<>"']/g, c => ({
@@ -44,7 +45,6 @@ function showSession(session) {
   $("loginView").hidden = !!session;
   $("dashboard").hidden = !session;
   $("logout").hidden = !session;
-
   if (session) load();
 }
 
@@ -82,7 +82,19 @@ $("logout").onclick = async () => {
 };
 
 // ===============================
-// PREVIEW FOTO
+// KATEGORI BUY SONG
+// ===============================
+
+function updateSongFields() {
+  const isSong = $("category").value === "Buy Song";
+  $("songAudioFields").hidden = !isSong;
+  $("price").required = isSong;
+}
+
+$("category").onchange = updateSongFields;
+
+// ===============================
+// FOTO COVER
 // ===============================
 
 function clearImageSelection() {
@@ -100,13 +112,7 @@ $("imageFile").onchange = () => {
     return;
   }
 
-  const allowedTypes = [
-    "image/jpeg",
-    "image/png",
-    "image/webp"
-  ];
-
-  if (!allowedTypes.includes(file.type)) {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
     toast("Format foto harus JPG, PNG, atau WEBP.");
     clearImageSelection();
     return;
@@ -121,62 +127,119 @@ $("imageFile").onchange = () => {
   selectedImage = file;
 
   const reader = new FileReader();
-
   reader.onload = event => {
     $("imagePreview").src = event.target.result;
     $("imagePreviewBox").hidden = false;
   };
-
   reader.readAsDataURL(file);
 };
 
 $("removeImage").onclick = clearImageSelection;
 
 // ===============================
-// UPLOAD KE SUPABASE STORAGE
+// AUDIO PREVIEW
 // ===============================
 
-async function uploadImage(file) {
-  const extension = file.name.split(".").pop().toLowerCase();
-  const fileName =
-    `${Date.now()}-${crypto.randomUUID()}.${extension}`;
+function clearAudioSelection() {
+  selectedAudio = null;
+  $("audioFile").value = "";
+  $("audioPreview").pause();
+  $("audioPreview").removeAttribute("src");
+  $("audioPreview").load();
+  $("audioPreview").hidden = true;
+}
 
-  const { error } = await db.storage
-    .from(bucketName)
-    .upload(fileName, file, {
-      cacheControl: "3600",
-      upsert: false,
-      contentType: file.type
-    });
+$("audioFile").onchange = () => {
+  const file = $("audioFile").files[0];
+
+  if (!file) {
+    clearAudioSelection();
+    return;
+  }
+
+  const allowed = [
+    "audio/mpeg",
+    "audio/mp3",
+    "audio/wav",
+    "audio/x-wav",
+    "audio/mp4",
+    "audio/aac",
+    "audio/ogg",
+    "audio/webm"
+  ];
+
+  if (!allowed.includes(file.type)) {
+    toast("Format audio tidak didukung. Gunakan MP3 atau WAV.");
+    clearAudioSelection();
+    return;
+  }
+
+  if (file.size > 20 * 1024 * 1024) {
+    toast("Ukuran audio maksimal 20 MB.");
+    clearAudioSelection();
+    return;
+  }
+
+  selectedAudio = file;
+
+  const localUrl = URL.createObjectURL(file);
+  $("audioPreview").src = localUrl;
+  $("audioPreview").hidden = false;
+  $("audioPreview").load();
+};
+
+$("removeAudio").onclick = () => {
+  clearAudioSelection();
+  existingAudioUrl = null;
+  toast("Audio pilihan dihapus. Simpan produk untuk menerapkan perubahan.");
+};
+
+// ===============================
+// UPLOAD STORAGE
+// ===============================
+
+async function uploadFile(bucket, file) {
+  const extension = file.name.split(".").pop().toLowerCase();
+  const fileName = `${Date.now()}-${crypto.randomUUID()}.${extension}`;
+
+  const { error } = await db.storage.from(bucket).upload(fileName, file, {
+    cacheControl: "3600",
+    upsert: false,
+    contentType: file.type
+  });
 
   if (error) throw error;
 
-  const { data } = db.storage
-    .from(bucketName)
-    .getPublicUrl(fileName);
-
+  const { data } = db.storage.from(bucket).getPublicUrl(fileName);
   return data.publicUrl;
 }
 
 // ===============================
-// RESET FORM
+// RESET
 // ===============================
 
 function reset() {
   $("productForm").reset();
+
   $("productId").value = "";
   $("formTitle").textContent = "Tambah Produk";
   $("saveBtn").textContent = "Simpan Produk";
 
-  selectedImage = null;
-  $("imagePreview").src = "";
-  $("imagePreviewBox").hidden = true;
+  clearImageSelection();
+  clearAudioSelection();
+
+  existingAudioUrl = null;
+
+  $("price").required = false;
+  $("previewDuration").value = 30;
+
+  updateSongFields();
 }
 
 $("resetForm").onclick = reset;
 
 // ===============================
-// SIMPAN / UPDATE PRODUK
+// SIMPAN PRODUK
 // ===============================
 
 $("productForm").onsubmit = async event => {
@@ -184,10 +247,23 @@ $("productForm").onsubmit = async event => {
   if (!db) return;
 
   const id = $("productId").value;
-
-  const existingProduct = id
-    ? products.find(product => String(product.id) === String(id))
+  const existing = id
+    ? products.find(p => String(p.id) === String(id))
     : null;
+
+  const isSong = $("category").value === "Buy Song";
+  const priceValue = $("price").value.trim();
+  const durationValue = Number($("previewDuration").value);
+
+  if (isSong && (!priceValue || Number(priceValue) < 0)) {
+    msg("saveMsg", "Masukkan harga lagu yang valid.");
+    return;
+  }
+
+  if (isSong && (!Number.isInteger(durationValue) || durationValue < 1 || durationValue > 3600)) {
+    msg("saveMsg", "Durasi preview harus antara 1 sampai 3600 detik.");
+    return;
+  }
 
   $("saveBtn").disabled = true;
   msg("saveMsg", "Menyiapkan produk...");
@@ -195,13 +271,18 @@ $("productForm").onsubmit = async event => {
   try {
     let imageUrl = $("image").value.trim() || null;
 
-    // Jika ada foto baru, upload terlebih dahulu.
     if (selectedImage) {
-      msg("saveMsg", "Mengunggah foto ke Supabase...");
-      imageUrl = await uploadImage(selectedImage);
-    } else if (existingProduct && !imageUrl) {
-      // Pertahankan foto lama jika tidak memilih foto baru.
-      imageUrl = existingProduct.image_url || null;
+      msg("saveMsg", "Mengunggah foto cover...");
+      imageUrl = await uploadFile(imageBucket, selectedImage);
+    } else if (existing && !imageUrl) {
+      imageUrl = existing.image_url || null;
+    }
+
+    let audioUrl = isSong ? existingAudioUrl : null;
+
+    if (isSong && selectedAudio) {
+      msg("saveMsg", "Mengunggah audio preview...");
+      audioUrl = await uploadFile(audioBucket, selectedAudio);
     }
 
     const row = {
@@ -211,6 +292,9 @@ $("productForm").onsubmit = async event => {
       size: $("size").value.trim(),
       image_url: imageUrl,
       download_url: $("download").value.trim(),
+      price: isSong ? Number(priceValue) : null,
+      preview_audio_url: isSong ? audioUrl : null,
+      preview_duration: isSong ? durationValue : null,
       is_active: true
     };
 
@@ -222,8 +306,8 @@ $("productForm").onsubmit = async event => {
 
     if (result.error) throw result.error;
 
-    msg("saveMsg", "Produk berhasil disimpan!");
     toast("Produk berhasil disimpan!");
+    msg("saveMsg", "Produk berhasil disimpan.");
 
     reset();
     await load();
@@ -246,42 +330,37 @@ async function load() {
     .order("created_at", { ascending: false });
 
   if (error) {
-    $("adminProducts").innerHTML =
-      `<p class="muted">${esc(error.message)}</p>`;
+    $("adminProducts").innerHTML = `<p class="muted">${esc(error.message)}</p>`;
     return;
   }
 
   products = data || [];
 
-  $("adminCount").textContent =
-    `${products.length} produk`;
+  $("adminCount").textContent = `${products.length} produk`;
 
   $("adminProducts").innerHTML = products.map(product => `
     <div class="admin-product">
-      <img
-        class="admin-thumb"
+      <img class="admin-thumb"
         src="${esc(product.image_url || "")}"
-        onerror="this.style.visibility='hidden'"
-      >
+        onerror="this.style.visibility='hidden'">
 
       <div class="admin-product-info">
         <b>${esc(product.name)}</b>
         <small>
           ${esc(product.category)} ·
-          ${esc(product.size || "Tanpa ukuran")}
+          ${product.category === "Buy Song"
+            ? `Rp ${Number(product.price || 0).toLocaleString("id-ID")} · ${product.preview_audio_url ? "Ada Preview" : "Belum ada Audio"}`
+            : esc(product.size || "Tanpa ukuran")}
           ${product.is_active ? "" : " · Disembunyikan"}
         </small>
       </div>
 
       <div class="admin-actions">
         <button data-edit="${esc(product.id)}">Edit</button>
-        <button class="delete" data-delete="${esc(product.id)}">
-          Hapus
-        </button>
+        <button class="delete" data-delete="${esc(product.id)}">Hapus</button>
       </div>
     </div>
-  `).join("") ||
-    '<p class="muted">Belum ada produk. Tambahkan produk pertama di formulir.</p>';
+  `).join("") || '<p class="muted">Belum ada produk.</p>';
 
   document.querySelectorAll("[data-edit]").forEach(button => {
     button.onclick = () => edit(button.dataset.edit);
@@ -293,15 +372,14 @@ async function load() {
 }
 
 // ===============================
-// EDIT PRODUK
+// EDIT
 // ===============================
 
 function edit(id) {
-  const product = products.find(
-    item => String(item.id) === String(id)
-  );
-
+  const product = products.find(p => String(p.id) === String(id));
   if (!product) return;
+
+  reset();
 
   $("productId").value = product.id;
   $("name").value = product.name;
@@ -309,25 +387,29 @@ function edit(id) {
   $("description").value = product.description || "";
   $("size").value = product.size || "";
   $("image").value = product.image_url || "";
-  $("download").value = product.download_url;
+  $("download").value = product.download_url || "";
+  $("price").value = product.price ?? "";
+  $("previewDuration").value = product.preview_duration || 30;
 
-  selectedImage = null;
-  $("imageFile").value = "";
+  existingAudioUrl = product.preview_audio_url || null;
 
   if (product.image_url) {
     $("imagePreview").src = product.image_url;
     $("imagePreviewBox").hidden = false;
-  } else {
-    $("imagePreviewBox").hidden = true;
   }
+
+  if (existingAudioUrl) {
+    $("audioPreview").src = existingAudioUrl;
+    $("audioPreview").hidden = false;
+    $("audioPreview").load();
+  }
+
+  updateSongFields();
 
   $("formTitle").textContent = "Edit Produk";
   $("saveBtn").textContent = "Update Produk";
 
-  window.scrollTo({
-    top: 0,
-    behavior: "smooth"
-  });
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 // ===============================
@@ -335,16 +417,11 @@ function edit(id) {
 // ===============================
 
 async function removeProduct(id) {
-  const product = products.find(
-    item => String(item.id) === String(id)
-  );
+  const product = products.find(p => String(p.id) === String(id));
 
   if (!product || !confirm(`Hapus "${product.name}"?`)) return;
 
-  const { error } = await db
-    .from("products")
-    .delete()
-    .eq("id", id);
+  const { error } = await db.from("products").delete().eq("id", id);
 
   if (error) {
     toast(error.message);
@@ -352,20 +429,20 @@ async function removeProduct(id) {
   }
 
   toast("Produk dihapus");
-  load();
+  await load();
 }
 
 // ===============================
-// PENCARIAN ADMIN
+// SEARCH
 // ===============================
 
 $("adminSearch").oninput = () => {
   const query = $("adminSearch").value.toLowerCase();
 
   document.querySelectorAll(".admin-product").forEach(element => {
-    element.hidden =
-      !element.textContent.toLowerCase().includes(query);
+    element.hidden = !element.textContent.toLowerCase().includes(query);
   });
 };
 
+updateSongFields();
 init();
