@@ -87,19 +87,15 @@ $("logout").onclick = async () => {
 
 function updateSongFields() {
   const category = $("category").value;
-  const needsAudio =
-    category === "Buy Song" ||
-    category === "Any Genre";
 
   const isSong = category === "Buy Song";
+  const isAlbum = category === "Any Genre";
+  const needsAudio = isSong || isAlbum;
 
   $("songAudioFields").hidden = !needsAudio;
-  $("price").required = isSong;
 
-  // Harga hanya wajib untuk Buy Song.
-  if (!isSong) {
-    $("price").required = false;
-  }
+  // Harga wajib untuk Buy Song dan Album.
+  $("price").required = isSong || isAlbum;
 }
 
 $("category").onchange = updateSongFields;
@@ -266,12 +262,16 @@ $("productForm").onsubmit = async event => {
   const isSong = category === "Buy Song";
   const isAlbum = category === "Any Genre";
   const needsAudio = isSong || isAlbum;
+  const needsPrice = isSong || isAlbum;
 
   const priceValue = $("price").value.trim();
   const durationValue = Number($("previewDuration").value);
 
-  if (isSong && (!priceValue || Number(priceValue) < 0)) {
-    msg("saveMsg", "Masukkan harga lagu yang valid.");
+  if (
+    needsPrice &&
+    (!priceValue || !Number.isFinite(Number(priceValue)) || Number(priceValue) < 0)
+  ) {
+    msg("saveMsg", "Masukkan harga produk yang valid.");
     return;
   }
 
@@ -312,7 +312,10 @@ $("productForm").onsubmit = async event => {
       size: $("size").value.trim(),
       image_url: imageUrl,
       download_url: $("download").value.trim(),
-      price: isSong ? Number(priceValue) : null,
+
+      // FIX: Harga sekarang tersimpan untuk Album dan Buy Song.
+      price: needsPrice ? Number(priceValue) : null,
+
       preview_audio_url: needsAudio ? audioUrl : null,
       preview_duration: isSong ? durationValue : null,
       is_active: true
@@ -365,15 +368,17 @@ async function load() {
 
     let detail = esc(product.size || "Tanpa ukuran");
 
-    if (isSong) {
-      detail =
-        `Rp ${Number(product.price || 0).toLocaleString("id-ID")} · ` +
-        `${product.preview_audio_url ? "Ada Preview" : "Belum ada Audio"}`;
-    } else if (isAlbum) {
-      detail =
-        product.preview_audio_url
-          ? "Album · Ada Audio"
-          : "Album · Belum ada Audio";
+    if (isSong || isAlbum) {
+      const priceText =
+        product.price !== null && product.price !== ""
+          ? `Rp ${Number(product.price).toLocaleString("id-ID")}`
+          : "Harga belum diatur";
+
+      const audioText = product.preview_audio_url
+        ? "Ada Audio"
+        : "Belum ada Audio";
+
+      detail = `${priceText} · ${audioText}`;
     }
 
     return `
