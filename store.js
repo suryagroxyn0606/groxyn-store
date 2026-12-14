@@ -65,7 +65,7 @@ const translations = {
     visitors: "Visitors", totalProducts: "Total Products", products: "Products",
     cart: "Cart", all: "All", search: "Search products...",
     loading: "Loading products...", loadingDB: "Fetching products...",
-    official: "OFFICIAL STORE", free: "✦ FREE DOWNLOADS",
+    official: "OFFICIAL STORE", free: "✦ Welcome",
     intro: "Welcome to Surya Groxyn Music.",
     introDesc: "Are you a DJ? Buy or request tracks for your gear!\nAre you a producer?\nBuy sample packs, FLP files, and more to take your tracks to the next level!",
     cartSelection: "YOUR SELECTION", clearCart: "Clear Cart",
@@ -105,7 +105,7 @@ const translations = {
     visitors: "訪問者", totalProducts: "商品数", products: "商品",
     cart: "カート", all: "すべて", search: "商品を検索...",
     loading: "商品を読み込み中...", loadingDB: "商品を取得中...",
-    official: "公式ストア", free: "✦ 無料ダウンロード",
+    official: "公式ストア", free: "✦ Welcome",
     intro: "Surya Groxyn Musicへようこそ。",
     introDesc: "DJですか？あなたの機材用のトラックを購入またはリクエスト！\nプロデューサーですか？\nサンプルパックやFLPファイルなどを購入して、音楽をさらにレベルアップしましょう！",
     cartSelection: "選択した商品", clearCart: "カートを空にする",
@@ -144,7 +144,7 @@ const translations = {
     visitors: "방문자", totalProducts: "전체 상품", products: "개 상품",
     cart: "장바구니", all: "전체", search: "상품 검색...",
     loading: "상품 불러오는 중...", loadingDB: "상품을 가져오는 중...",
-    official: "공식 스토어", free: "✦ 무료 다운로드",
+    official: "공식 스토어", free: "✦ Welcome",
     intro: "Surya Groxyn Music에 오신 것을 환영합니다.",
     introDesc: "DJ인가요? 장비에 사용할 트랙을 구매하거나 요청하세요!\n프로듀서인가요?\n샘플 팩, FLP 파일 등을 구매하여 음악을 한 단계 더 발전시키세요!",
     cartSelection: "선택한 상품", clearCart: "장바구니 비우기",
@@ -183,7 +183,7 @@ const translations = {
     visitors: "访客", totalProducts: "商品总数", products: "件商品",
     cart: "购物车", all: "全部", search: "搜索商品...",
     loading: "正在加载商品...", loadingDB: "正在获取商品...",
-    official: "官方商店", free: "✦ 免费下载",
+    official: "官方商店", free: "✦ Welcome",
     intro: "欢迎来到 Surya Groxyn Music。",
     introDesc: "你是 DJ 吗？购买或请求适合你设备的音乐！\n你是音乐制作人吗？\n购买采样包、FLP 文件等，让你的音乐更上一层楼！",
     cartSelection: "你的选择", clearCart: "清空购物车",
@@ -222,7 +222,7 @@ const translations = {
     visitors: "Visitantes", totalProducts: "Productos totales", products: "Productos",
     cart: "Carrito", all: "Todos", search: "Buscar productos...",
     loading: "Cargando productos...", loadingDB: "Obteniendo productos...",
-    official: "TIENDA OFICIAL", free: "✦ DESCARGAS GRATIS",
+    official: "TIENDA OFICIAL", free: "✦ Welcome",
     intro: "Bienvenido a Surya Groxyn Music.",
     introDesc: "¿Eres DJ? ¡Compra o solicita pistas para tu equipo!\n¿Eres productor?\n¡Compra paquetes de samples, archivos FLP y más para llevar tu música al siguiente nivel!",
     cartSelection: "TU SELECCIÓN", clearCart: "Vaciar carrito",
@@ -261,6 +261,11 @@ const translations = {
     checkoutEnd: "Por favor, indícame cómo realizar el pago y los siguientes pasos."
   }
 };
+
+// Pastikan tulisan Welcome sama di semua bahasa
+Object.values(translations).forEach(language => {
+  language.free = "✦ Welcome";
+});
 
 function detectLanguage() {
   const saved = localStorage.getItem(languageKey);
