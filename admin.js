@@ -19,6 +19,11 @@ let existingAudioUrl = null;
 
 const imageBucket = "product-covers";
 const audioBucket = "song-previews";
+const paidTable = "groxyn_paid_downloads";
+
+function isPaidCategory(category) {
+  return category === "Buy Song" || category === "Any Genre";
+}
 
 function esc(s = "") {
   return String(s).replace(/[&<>"']/g, c => ({
@@ -45,6 +50,7 @@ function showSession(session) {
   $("loginView").hidden = !!session;
   $("dashboard").hidden = !session;
   $("logout").hidden = !session;
+
   if (session) load();
 }
 
@@ -54,7 +60,13 @@ async function init() {
     return;
   }
 
-  const { data } = await db.auth.getSession();
+  const { data, error } = await db.auth.getSession();
+
+  if (error) {
+    msg("loginMsg", error.message);
+    return;
+  }
+
   showSession(data.session);
 
   db.auth.onAuthStateChange((_event, session) => {
@@ -87,15 +99,16 @@ $("logout").onclick = async () => {
 
 function updateSongFields() {
   const category = $("category").value;
+  const isPaid = isPaidCategory(category);
 
-  const isSong = category === "Buy Song";
-  const isAlbum = category === "Any Genre";
-  const needsAudio = isSong || isAlbum;
+  $("songAudioFields").hidden = !isPaid;
+  $("price").required = isPaid;
 
-  $("songAudioFields").hidden = !needsAudio;
+  $("download").required = true;
 
-  // Harga wajib untuk Buy Song dan Album.
-  $("price").required = isSong || isAlbum;
+  $("download").placeholder = isPaid
+    ? "Link Google Drive produk berbayar"
+    : "Link download / tujuan https://...";
 }
 
 $("category").onchange = updateSongFields;
@@ -134,10 +147,12 @@ $("imageFile").onchange = () => {
   selectedImage = file;
 
   const reader = new FileReader();
+
   reader.onload = event => {
     $("imagePreview").src = event.target.result;
     $("imagePreviewBox").hidden = false;
   };
+
   reader.readAsDataURL(file);
 };
 
@@ -259,19 +274,30 @@ $("productForm").onsubmit = async event => {
     : null;
 
   const category = $("category").value;
+  const isPaid = isPaidCategory(category);
   const isSong = category === "Buy Song";
-  const isAlbum = category === "Any Genre";
-  const needsAudio = isSong || isAlbum;
-  const needsPrice = isSong || isAlbum;
+  const needsAudio = isPaid;
+  const needsPrice = isPaid;
 
   const priceValue = $("price").value.trim();
+  const downloadUrl = $("download").value.trim();
   const durationValue = Number($("previewDuration").value);
 
   if (
     needsPrice &&
-    (!priceValue || !Number.isFinite(Number(priceValue)) || Number(priceValue) < 0)
+    (!priceValue ||
+      !Number.isSafeInteger(Number(priceValue)) ||
+      Number(priceValue) <= 0)
   ) {
-    msg("saveMsg", "Masukkan harga produk yang valid.");
+    msg("saveMsg", "Masukkan harga produk yang valid dan lebih dari Rp 0.");
+    return;
+  }
+
+  if (
+    !downloadUrl ||
+    !/^https:\/\/\S+$/i.test(downloadUrl)
+  ) {
+    msg("saveMsg", "Masukkan link HTTPS yang valid.");
     return;
   }
 
@@ -311,9 +337,10 @@ $("productForm").onsubmit = async event => {
       description: $("description").value.trim(),
       size: $("size").value.trim(),
       image_url: imageUrl,
-      download_url: $("download").value.trim(),
 
-      // FIX: Harga sekarang tersimpan untuk Album dan Buy Song.
+      // Link berbayar tidak boleh disimpan di tabel publik.
+      download_url: isPaid ? "" : downloadUrl,
+
       price: needsPrice ? Number(priceValue) : null,
 
       preview_audio_url: needsAudio ? audioUrl : null,
@@ -323,19 +350,71 @@ $("productForm").onsubmit = async event => {
 
     msg("saveMsg", "Menyimpan produk ke database...");
 
-    const result = id
-      ? await db.from("products").update(row).eq("id", id)
-      : await db.from("products").insert(row);
+    let productId = id;
 
-    if (result.error) throw result.error;
+    if (id) {
+      const { error } = await db
+        .from("products")
+        .update(row)
+        .eq("id", id);
+
+      if (error) throw error;
+    } else {
+      const { data, error } = await db
+        .from("products")
+        .insert(row)
+        .select("id")
+        .single();
+
+      if (error) throw error;
+
+      productId = data.id;
+    }
+
+    // Simpan link Buy Song dan Album ke tabel privat.
+    if (isPaid) {
+      msg("saveMsg", "Menyimpan link download privat...");
+
+      const { error } = await db
+        .from(paidTable)
+        .upsert({
+          product_id: productId,
+          download_url: downloadUrl,
+          updated_at: new Date().toISOString()
+        }, {
+          onConflict: "product_id"
+        });
+
+      if (error) {
+        throw new Error(
+          "Produk tersimpan, tetapi link privat gagal disimpan: " +
+          error.message
+        );
+      }
+    } else {
+      // Jika kategori diubah menjadi non-berbayar,
+      // hapus link privat lama.
+      const { error } = await db
+        .from(paidTable)
+        .delete()
+        .eq("product_id", productId);
+
+      if (error) {
+        throw new Error(
+          "Produk tersimpan, tetapi link privat lama gagal dihapus: " +
+          error.message
+        );
+      }
+    }
 
     toast("Produk berhasil disimpan!");
-    msg("saveMsg", "Produk berhasil disimpan.");
+    msg("saveMsg", "Produk dan pengaturan download berhasil disimpan.");
 
     reset();
     await load();
 
   } catch (error) {
+    console.error("GROXYN admin save error:", error);
     msg("saveMsg", error.message || "Terjadi kesalahan.");
   } finally {
     $("saveBtn").disabled = false;
@@ -363,12 +442,11 @@ async function load() {
   $("adminCount").textContent = `${products.length} produk`;
 
   $("adminProducts").innerHTML = products.map(product => {
-    const isSong = product.category === "Buy Song";
-    const isAlbum = product.category === "Any Genre";
+    const isPaid = isPaidCategory(product.category);
 
     let detail = esc(product.size || "Tanpa ukuran");
 
-    if (isSong || isAlbum) {
+    if (isPaid) {
       const priceText =
         product.price !== null && product.price !== ""
           ? `Rp ${Number(product.price).toLocaleString("id-ID")}`
@@ -417,7 +495,7 @@ async function load() {
 // EDIT
 // ===============================
 
-function edit(id) {
+async function edit(id) {
   const product = products.find(p => String(p.id) === String(id));
   if (!product) return;
 
@@ -429,7 +507,6 @@ function edit(id) {
   $("description").value = product.description || "";
   $("size").value = product.size || "";
   $("image").value = product.image_url || "";
-  $("download").value = product.download_url || "";
   $("price").value = product.price ?? "";
   $("previewDuration").value = product.preview_duration || 30;
 
@@ -448,6 +525,39 @@ function edit(id) {
 
   updateSongFields();
 
+  if (isPaidCategory(product.category)) {
+    msg("saveMsg", "Memuat link download privat...");
+
+    const { data, error } = await db
+      .from(paidTable)
+      .select("download_url")
+      .eq("product_id", product.id)
+      .maybeSingle();
+
+    if (error) {
+      msg(
+        "saveMsg",
+        "Gagal membaca link privat. Periksa login Admin dan aturan akses database: " +
+        error.message
+      );
+      return;
+    }
+
+    $("download").value = data?.download_url || "";
+
+    if (!data?.download_url) {
+      msg(
+        "saveMsg",
+        "Produk ini belum memiliki link download privat. Masukkan link Google Drive sebelum menyimpan."
+      );
+    } else {
+      msg("saveMsg", "Link privat berhasil dimuat.");
+    }
+  } else {
+    $("download").value = product.download_url || "";
+    msg("saveMsg", "");
+  }
+
   $("formTitle").textContent = "Edit Produk";
   $("saveBtn").textContent = "Update Produk";
 
@@ -463,7 +573,10 @@ async function removeProduct(id) {
 
   if (!product || !confirm(`Hapus "${product.name}"?`)) return;
 
-  const { error } = await db.from("products").delete().eq("id", id);
+  const { error } = await db
+    .from("products")
+    .delete()
+    .eq("id", id);
 
   if (error) {
     toast(error.message);
@@ -482,7 +595,8 @@ $("adminSearch").oninput = () => {
   const query = $("adminSearch").value.toLowerCase();
 
   document.querySelectorAll(".admin-product").forEach(element => {
-    element.hidden = !element.textContent.toLowerCase().includes(query);
+    element.hidden =
+      !element.textContent.toLowerCase().includes(query);
   });
 };
 
