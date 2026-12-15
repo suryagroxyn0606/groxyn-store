@@ -1,3 +1,4 @@
+
 const cfg = window.GROXYN_CONFIG || {};
 
 const ready =
@@ -9,15 +10,21 @@ const db = ready
   ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY)
   : null;
 
+const functionBase = ready
+  ? `${cfg.SUPABASE_URL.replace(/\/+$/, "")}/functions/v1`
+  : "";
+
 let products = [];
 let activeCategory = "Semua";
 let activeAudio = null;
 let editingProductId = null;
 let cart = [];
+let paymentBusy = false;
 
 const $ = id => document.getElementById(id);
 const cartKey = "groxyn-cart-v1";
 const languageKey = "groxyn-language";
+const paymentOrderKey = "groxyn-pending-payment";
 const whatsappNumber = "6285954622878";
 
 const translations = {
@@ -40,7 +47,7 @@ const translations = {
     genrePlaceholder: "Contoh: Pop, EDM, R&B...", order: "PESANAN GROXYN",
     formSaved: "Form pemesanan berhasil disimpan!", formRequired: "Isi form terlebih dahulu",
     cartEmpty: "Keranjang masih kosong!", cartCleared: "Keranjang dikosongkan",
-    checkout: "CHECKOUT VIA WHATSAPP", buy: "BELI VIA WHATSAPP",
+    checkout: "CHECKOUT VIA WHATSAPP", buy: "BELI SEKARANG",
     preview: "▶ DENGAR PREVIEW", pause: "Ⅱ PAUSE PREVIEW",
     noPreview: "Preview belum tersedia.", noAudio: "Preview audio belum tersedia.",
     audioError: "Audio gagal diputar. Periksa file preview.",
@@ -58,7 +65,18 @@ const translations = {
     orderList: "DAFTAR PESANAN", orderTotal: "Total",
     buyerName: "Nama Pemesan", songTitle: "Judul Lagu",
     songLink: "Link Lagu", orderGenre: "Genre", thanks: "Terima kasih!",
-    checkoutEnd: "Mohon informasi pembayaran dan proses selanjutnya."
+    checkoutEnd: "Mohon informasi pembayaran dan proses selanjutnya.",
+    paymentTitle: "Status Pembayaran GROXYN",
+    paymentChecking: "Sedang memverifikasi pembayaran...",
+    paymentSuccess: "Pembayaran berhasil!",
+    paymentPending: "Pembayaran belum terkonfirmasi.",
+    paymentFailed: "Pembayaran belum berhasil.",
+    paymentError: "Gagal memeriksa pembayaran. Coba lagi.",
+    paymentRetry: "PERIKSA LAGI",
+    paymentClose: "TUTUP",
+    paymentDownload: "DOWNLOAD PRODUK",
+    paymentWait: "Jika kamu sudah membayar, tunggu sebentar lalu periksa kembali.",
+    paymentEmpty: "Informasi download belum tersedia."
   },
 
   en: {
@@ -80,7 +98,7 @@ const translations = {
     genrePlaceholder: "Example: Pop, EDM, R&B...", order: "GROXYN ORDER",
     formSaved: "Order form saved successfully!", formRequired: "Please complete the form first",
     cartEmpty: "Your cart is empty!", cartCleared: "Cart cleared",
-    checkout: "CHECKOUT VIA WHATSAPP", buy: "BUY VIA WHATSAPP",
+    checkout: "CHECKOUT VIA WHATSAPP", buy: "BUY NOW",
     preview: "▶ LISTEN TO PREVIEW", pause: "Ⅱ PAUSE PREVIEW",
     noPreview: "Preview not available.", noAudio: "Audio preview is not available.",
     audioError: "Unable to play audio. Check the preview file.",
@@ -98,7 +116,18 @@ const translations = {
     orderList: "ORDER LIST", orderTotal: "Total",
     buyerName: "Buyer Name", songTitle: "Song Title",
     songLink: "Song Link", orderGenre: "Genre", thanks: "Thank you!",
-    checkoutEnd: "Please provide payment information and the next steps."
+    checkoutEnd: "Please provide payment information and the next steps.",
+    paymentTitle: "GROXYN Payment Status",
+    paymentChecking: "Verifying your payment...",
+    paymentSuccess: "Payment successful!",
+    paymentPending: "Payment has not been confirmed yet.",
+    paymentFailed: "Payment was not successful.",
+    paymentError: "Unable to check payment. Please try again.",
+    paymentRetry: "CHECK AGAIN",
+    paymentClose: "CLOSE",
+    paymentDownload: "DOWNLOAD PRODUCT",
+    paymentWait: "If you have paid, wait a moment and check again.",
+    paymentEmpty: "Download information is unavailable."
   },
 
   ja: {
@@ -119,7 +148,7 @@ const translations = {
     genrePlaceholder: "例：Pop、EDM、R&B...", order: "GROXYN 注文",
     formSaved: "注文フォームを保存しました！", formRequired: "先にフォームを入力してください",
     cartEmpty: "カートは空です！", cartCleared: "カートを空にしました",
-    checkout: "WhatsAppで注文", buy: "WhatsAppで購入",
+    checkout: "WhatsAppで注文", buy: "今すぐ購入",
     preview: "▶ プレビューを聴く", pause: "Ⅱ 一時停止",
     noPreview: "プレビューはありません。", noAudio: "音声プレビューはありません。",
     audioError: "音声を再生できません。ファイルを確認してください。",
@@ -137,7 +166,18 @@ const translations = {
     orderList: "注文リスト", orderTotal: "合計",
     buyerName: "注文者名", songTitle: "曲名", songLink: "曲のリンク",
     orderGenre: "ジャンル", thanks: "ありがとうございます！",
-    checkoutEnd: "支払い方法と次の手順を教えてください。"
+    checkoutEnd: "支払い方法と次の手順を教えてください。",
+    paymentTitle: "GROXYN 支払い状況",
+    paymentChecking: "支払いを確認しています...",
+    paymentSuccess: "支払いが完了しました！",
+    paymentPending: "支払いはまだ確認されていません。",
+    paymentFailed: "支払いは完了していません。",
+    paymentError: "支払いを確認できません。もう一度お試しください。",
+    paymentRetry: "もう一度確認",
+    paymentClose: "閉じる",
+    paymentDownload: "商品をダウンロード",
+    paymentWait: "支払い済みの場合は、少し待ってから再確認してください。",
+    paymentEmpty: "ダウンロード情報がありません。"
   },
 
   ko: {
@@ -158,7 +198,7 @@ const translations = {
     genrePlaceholder: "예: Pop, EDM, R&B...", order: "GROXYN 주문",
     formSaved: "주문 양식이 저장되었습니다!", formRequired: "먼저 양식을 작성해주세요",
     cartEmpty: "장바구니가 비어 있습니다!", cartCleared: "장바구니를 비웠습니다",
-    checkout: "WHATSAPP 결제", buy: "WHATSAPP으로 구매",
+    checkout: "WHATSAPP 결제", buy: "지금 구매",
     preview: "▶ 미리 듣기", pause: "Ⅱ 일시정지",
     noPreview: "미리 듣기가 없습니다.", noAudio: "오디오 미리 듣기가 없습니다.",
     audioError: "오디오를 재생할 수 없습니다. 파일을 확인하세요.",
@@ -176,7 +216,18 @@ const translations = {
     orderList: "주문 목록", orderTotal: "합계",
     buyerName: "주문자 이름", songTitle: "곡 제목", songLink: "곡 링크",
     orderGenre: "장르", thanks: "감사합니다!",
-    checkoutEnd: "결제 방법과 다음 절차를 알려주세요."
+    checkoutEnd: "결제 방법과 다음 절차를 알려주세요.",
+    paymentTitle: "GROXYN 결제 상태",
+    paymentChecking: "결제를 확인하고 있습니다...",
+    paymentSuccess: "결제가 완료되었습니다!",
+    paymentPending: "결제가 아직 확인되지 않았습니다.",
+    paymentFailed: "결제가 완료되지 않았습니다.",
+    paymentError: "결제를 확인할 수 없습니다. 다시 시도하세요.",
+    paymentRetry: "다시 확인",
+    paymentClose: "닫기",
+    paymentDownload: "상품 다운로드",
+    paymentWait: "결제했다면 잠시 기다린 후 다시 확인하세요.",
+    paymentEmpty: "다운로드 정보를 사용할 수 없습니다."
   },
 
   zh: {
@@ -197,7 +248,7 @@ const translations = {
     genrePlaceholder: "例如：Pop、EDM、R&B...", order: "GROXYN 订单",
     formSaved: "订单表单保存成功！", formRequired: "请先填写表单",
     cartEmpty: "购物车是空的！", cartCleared: "购物车已清空",
-    checkout: "通过 WHATSAPP 结账", buy: "通过 WHATSAPP 购买",
+    checkout: "通过 WHATSAPP 结账", buy: "立即购买",
     preview: "▶ 收听试听", pause: "Ⅱ 暂停试听",
     noPreview: "暂无试听。", noAudio: "暂无音频试听。",
     audioError: "无法播放音频，请检查试听文件。",
@@ -213,9 +264,20 @@ const translations = {
     whatsappPay: "请告知付款方式和后续购买流程。",
     whatsappOrder: "你好 GROXYN！我想下订单。",
     orderList: "订单列表", orderTotal: "总计",
-    buyerName: "订购人姓名", songTitle: "歌曲名称", songLink: "歌曲链接",
-    orderGenre: "音乐类型", thanks: "谢谢！",
-    checkoutEnd: "请告知付款方式和后续流程。"
+    buyerName: "订购人姓名", songTitle: "歌曲名称",
+    songLink: "歌曲链接", orderGenre: "音乐类型", thanks: "谢谢！",
+    checkoutEnd: "请告知付款方式和后续流程。",
+    paymentTitle: "GROXYN 付款状态",
+    paymentChecking: "正在验证付款...",
+    paymentSuccess: "付款成功！",
+    paymentPending: "付款尚未确认。",
+    paymentFailed: "付款未成功。",
+    paymentError: "无法检查付款，请重试。",
+    paymentRetry: "再次检查",
+    paymentClose: "关闭",
+    paymentDownload: "下载商品",
+    paymentWait: "如果已经付款，请稍等片刻再检查。",
+    paymentEmpty: "暂无下载信息。"
   },
 
   es: {
@@ -238,7 +300,7 @@ const translations = {
     genrePlaceholder: "Ejemplo: Pop, EDM, R&B...", order: "PEDIDO GROXYN",
     formSaved: "¡Formulario guardado correctamente!", formRequired: "Completa primero el formulario",
     cartEmpty: "¡Tu carrito está vacío!", cartCleared: "Carrito vaciado",
-    checkout: "PAGAR POR WHATSAPP", buy: "COMPRAR POR WHATSAPP",
+    checkout: "PAGAR POR WHATSAPP", buy: "COMPRAR AHORA",
     preview: "▶ ESCUCHAR VISTA PREVIA", pause: "Ⅱ PAUSAR VISTA PREVIA",
     noPreview: "Vista previa no disponible.", noAudio: "No hay vista previa de audio.",
     audioError: "No se pudo reproducir el audio. Revisa el archivo.",
@@ -258,11 +320,22 @@ const translations = {
     buyerName: "Nombre del comprador", songTitle: "Título de la canción",
     songLink: "Enlace de la canción", orderGenre: "Género",
     thanks: "¡Gracias!",
-    checkoutEnd: "Por favor, indícame cómo realizar el pago y los siguientes pasos."
+    checkoutEnd: "Por favor, indícame cómo realizar el pago y los siguientes pasos.",
+    paymentTitle: "Estado del pago GROXYN",
+    paymentChecking: "Verificando tu pago...",
+    paymentSuccess: "¡Pago realizado correctamente!",
+    paymentPending: "El pago aún no está confirmado.",
+    paymentFailed: "El pago no se ha completado.",
+    paymentError: "No se pudo comprobar el pago. Inténtalo de nuevo.",
+    paymentRetry: "COMPROBAR DE NUEVO",
+    paymentClose: "CERRAR",
+    paymentDownload: "DESCARGAR PRODUCTO",
+    paymentWait: "Si ya pagaste, espera un momento y vuelve a comprobarlo.",
+    paymentEmpty: "La información de descarga no está disponible."
   }
 };
 
-// Pastikan tulisan Welcome sama di semua bahasa
+// Pastikan tulisan Welcome sama di semua bahasa.
 Object.values(translations).forEach(language => {
   language.free = "✦ Welcome";
 });
@@ -347,7 +420,7 @@ function applyLanguage() {
   });
 
   if ($("introTitle")) {
-    $("introTitle").innerHTML = `${esc(t("intro"))}`;
+    $("introTitle").innerHTML = esc(t("intro"));
   }
 
   if ($("introDescription")) {
@@ -463,83 +536,321 @@ function addCart(product) {
 }
 
 // ===============================
-// BUY SONG VIA WHATSAPP
+// MIDTRANS PAYMENT
 // ===============================
 
-function buySong(productId) {
+async function startPayment(productId) {
+  if (paymentBusy) return;
+
   const product = products.find(
     item => String(item.id) === String(productId)
   );
 
   if (!product) return;
 
+  if (!["Buy Song", "Any Genre"].includes(product.category)) {
+    toast(t("noPrice"));
+    return;
+  }
+
+  if (!ready || !functionBase) {
+    toast(t("dbError"));
+    return;
+  }
+
   const price = Number(product.price);
 
   if (
     product.price === null ||
     product.price === "" ||
-    !Number.isFinite(price) ||
-    price < 0
+    !Number.isSafeInteger(price) ||
+    price <= 0
   ) {
     toast(t("noPrice"));
     return;
   }
 
-  const message =
-`${t("whatsappIntro")}
+  paymentBusy = true;
 
-${t("songTitle")}: ${product.name}
-${t("whatsappCategory")}: ${t("buySong")}
-${t("whatsappPrice")}: Rp ${price.toLocaleString("id-ID")}
+  const button = document.querySelector(
+    `[data-buy="${CSS.escape(String(productId))}"], [data-album-buy="${CSS.escape(String(productId))}"]`
+  );
 
-${t("whatsappPay")}
+  if (button) {
+    button.disabled = true;
+    button.textContent = t("paymentChecking");
+  }
 
-${t("thanks")}`;
+  try {
+    const response = await fetch(`${functionBase}/create-payment`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": cfg.SUPABASE_ANON_KEY
+      },
+      body: JSON.stringify({
+        product_ids: [String(product.id)]
+      })
+    });
 
-  const url =
-    `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+    const result = await response.json();
 
-  window.open(url, "_blank", "noopener,noreferrer");
+    if (!response.ok || !result.success || !result.redirect_url || !result.order_id) {
+      throw new Error(result.error || "Unable to start payment.");
+    }
+
+    // Simpan Order ID sebelum berpindah ke halaman Midtrans.
+    localStorage.setItem(paymentOrderKey, result.order_id);
+
+    // Buka halaman pembayaran resmi Midtrans.
+    window.location.assign(result.redirect_url);
+
+  } catch (error) {
+    console.error("Payment initialization error:", error);
+    toast(error.message || t("paymentError"));
+
+    if (button) {
+      button.disabled = false;
+      button.textContent = t("buy");
+    }
+
+    paymentBusy = false;
+  }
 }
 
 // ===============================
-// BUY ALBUM VIA WHATSAPP
+// PAYMENT RESULT MODAL
 // ===============================
 
-function buyAlbum(productId) {
-  const product = products.find(
-    item => String(item.id) === String(productId)
-  );
+function createPaymentModal() {
+  if ($("groxynPaymentModal")) return;
 
-  if (!product) return;
+  const modal = document.createElement("div");
+  modal.id = "groxynPaymentModal";
 
-  const price = Number(product.price);
+  modal.style.cssText = `
+    position:fixed;
+    inset:0;
+    z-index:10010;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    padding:18px;
+    background:rgba(0,0,0,.82);
+    box-sizing:border-box;
+  `;
 
-  if (
-    product.price === null ||
-    product.price === "" ||
-    !Number.isFinite(price) ||
-    price < 0
-  ) {
-    toast(t("noPrice"));
+  modal.innerHTML = `
+    <div style="
+      width:100%;
+      max-width:460px;
+      max-height:85vh;
+      overflow-y:auto;
+      box-sizing:border-box;
+      padding:25px;
+      border-radius:18px;
+      background:var(--card,#171717);
+      color:var(--text,#fff);
+      border:1px solid rgba(255,255,255,.13);
+      box-shadow:0 20px 70px rgba(0,0,0,.5);
+    ">
+      <div style="text-align:center">
+        <div id="paymentStatusIcon" style="font-size:42px;margin-bottom:10px">⌛</div>
+        <h2 id="paymentModalTitle" style="margin:0 0 12px"></h2>
+        <p id="paymentModalMessage" style="line-height:1.6;opacity:.8"></p>
+      </div>
+
+      <div id="paymentDownloadList" style="margin-top:18px"></div>
+
+      <button id="paymentRetryButton" class="btn primary"
+        type="button"
+        style="display:none;width:100%;margin-top:16px">
+      </button>
+
+      <button id="paymentCloseButton" class="btn"
+        type="button"
+        style="width:100%;margin-top:10px">
+      </button>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  $("paymentCloseButton").onclick = () => {
+    modal.style.display = "none";
+  };
+
+  $("paymentRetryButton").onclick = async () => {
+    const orderId = localStorage.getItem(paymentOrderKey);
+    if (orderId) await verifyPayment(orderId);
+  };
+}
+
+function showPaymentModal() {
+  createPaymentModal();
+  $("groxynPaymentModal").style.display = "flex";
+}
+
+function paymentModalState(type, message = "") {
+  createPaymentModal();
+  showPaymentModal();
+
+  $("paymentDownloadList").innerHTML = "";
+  $("paymentRetryButton").style.display = "none";
+  $("paymentCloseButton").textContent = t("paymentClose");
+
+  if (type === "checking") {
+    $("paymentStatusIcon").textContent = "⌛";
+    $("paymentModalTitle").textContent = t("paymentTitle");
+    $("paymentModalMessage").textContent = t("paymentChecking");
+  }
+
+  if (type === "pending") {
+    $("paymentStatusIcon").textContent = "⌛";
+    $("paymentModalTitle").textContent = t("paymentPending");
+    $("paymentModalMessage").textContent =
+      message || t("paymentWait");
+
+    $("paymentRetryButton").textContent = t("paymentRetry");
+    $("paymentRetryButton").style.display = "block";
+  }
+
+  if (type === "failed") {
+    $("paymentStatusIcon").textContent = "✕";
+    $("paymentModalTitle").textContent = t("paymentFailed");
+    $("paymentModalMessage").textContent =
+      message || t("paymentFailed");
+  }
+
+  if (type === "error") {
+    $("paymentStatusIcon").textContent = "⚠";
+    $("paymentModalTitle").textContent = t("paymentTitle");
+    $("paymentModalMessage").textContent =
+      message || t("paymentError");
+
+    $("paymentRetryButton").textContent = t("paymentRetry");
+    $("paymentRetryButton").style.display = "block";
+  }
+}
+
+async function verifyPayment(orderId) {
+  if (!orderId || !ready || !functionBase) {
+    paymentModalState("error", t("paymentError"));
     return;
   }
 
-  const message =
-`${t("whatsappIntro")}
+  paymentModalState("checking");
 
-Album: ${product.name}
-${t("whatsappCategory")}: ${t("anyGenre")}
-${t("whatsappPrice")}: Rp ${price.toLocaleString("id-ID")}
+  try {
+    const response = await fetch(`${functionBase}/check-payment`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": cfg.SUPABASE_ANON_KEY
+      },
+      body: JSON.stringify({
+        order_id: orderId
+      })
+    });
 
-${t("whatsappPay")}
+    const result = await response.json();
 
-${t("thanks")}`;
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || t("paymentError"));
+    }
 
-  const url =
-    `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+    if (!result.paid) {
+      if (["failed", "expired", "cancelled"].includes(result.status)) {
+        localStorage.removeItem(paymentOrderKey);
+        paymentModalState("failed", t("paymentFailed"));
+      } else {
+        paymentModalState("pending", t("paymentWait"));
+      }
 
-  window.open(url, "_blank", "noopener,noreferrer");
+      return;
+    }
+
+    if (!Array.isArray(result.downloads) || !result.downloads.length) {
+      paymentModalState("error", t("paymentEmpty"));
+      return;
+    }
+
+    const validDownloads = result.downloads.filter(item =>
+      item &&
+      typeof item.name === "string" &&
+      typeof item.download_url === "string" &&
+      item.download_url.startsWith("https://")
+    );
+
+    if (!validDownloads.length) {
+      paymentModalState("error", t("paymentEmpty"));
+      return;
+    }
+
+    $("paymentStatusIcon").textContent = "✓";
+    $("paymentModalTitle").textContent = t("paymentSuccess");
+    $("paymentModalMessage").textContent = t("thanks");
+    $("paymentRetryButton").style.display = "none";
+
+    $("paymentDownloadList").innerHTML = validDownloads.map(item => `
+      <div style="
+        padding:13px;
+        margin-top:10px;
+        border:1px solid rgba(255,255,255,.15);
+        border-radius:12px;
+      ">
+        <b style="display:block;margin-bottom:10px">
+          ${esc(item.name)}
+        </b>
+
+        <a
+          class="btn primary"
+          href="${esc(item.download_url)}"
+          target="_blank"
+          rel="noopener noreferrer"
+          style="
+            display:block;
+            text-align:center;
+            text-decoration:none;
+            box-sizing:border-box;
+            width:100%;
+          "
+        >
+          ${t("paymentDownload")}
+        </a>
+      </div>
+    `).join("");
+
+    // Pesanan sudah diverifikasi. Hapus ID lokal setelah link ditampilkan.
+    localStorage.removeItem(paymentOrderKey);
+
+  } catch (error) {
+    console.error("Payment verification error:", error);
+    paymentModalState("error", error.message || t("paymentError"));
+  }
+}
+
+function handlePaymentReturn() {
+  const params = new URLSearchParams(window.location.search);
+  const paymentStatus = params.get("payment");
+  const orderId = params.get("order_id");
+
+  if (paymentStatus === "finish" && orderId) {
+    localStorage.setItem(paymentOrderKey, orderId);
+
+    // Bersihkan parameter URL setelah Order ID disimpan.
+    window.history.replaceState(
+      {},
+      document.title,
+      window.location.pathname + window.location.hash
+    );
+  }
+
+  const savedOrderId = localStorage.getItem(paymentOrderKey);
+
+  if (savedOrderId) {
+    verifyPayment(savedOrderId);
+  }
 }
 
 // ===============================
@@ -1022,7 +1333,7 @@ function render() {
               product.price !== null &&
               product.price !== "" &&
               Number.isFinite(price) &&
-              price >= 0;
+              price > 0;
 
             const priceText = hasPrice
               ? `Rp ${price.toLocaleString("id-ID")}`
@@ -1081,6 +1392,7 @@ function render() {
                         type="button"
                         data-buy="${esc(product.id)}"
                         style="width:100%"
+                        ${hasPrice ? "" : "disabled"}
                       >
                         ${t("buy")}
                       </button>
@@ -1112,8 +1424,9 @@ function render() {
                           type="button"
                           data-album-buy="${esc(product.id)}"
                           style="width:100%"
+                          ${hasPrice ? "" : "disabled"}
                         >
-                          BELI
+                          ${t("buy")}
                         </button>
                       `
                       : `
@@ -1153,11 +1466,11 @@ function render() {
   });
 
   document.querySelectorAll("[data-buy]").forEach(button => {
-    button.onclick = () => buySong(button.dataset.buy);
+    button.onclick = () => startPayment(button.dataset.buy);
   });
 
   document.querySelectorAll("[data-album-buy]").forEach(button => {
-    button.onclick = () => buyAlbum(button.dataset.albumBuy);
+    button.onclick = () => startPayment(button.dataset.albumBuy);
   });
 
   document.querySelectorAll("[data-preview]").forEach(button => {
@@ -1268,3 +1581,4 @@ createFormModal();
 saveCart();
 trackVisitor();
 load();
+handlePaymentReturn();
